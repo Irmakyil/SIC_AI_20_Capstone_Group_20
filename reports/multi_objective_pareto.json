@@ -1,0 +1,686 @@
+{
+  "merit_order_analysis": {
+    "n_hours_2023_2025": 26304,
+    "pearson_ci_vs_ptf_usd_all_years": 0.282,
+    "pearson_ci_vs_ptf_try_2025": 0.2915,
+    "pearson_renewable_vs_ptf_try_2025": -0.4545,
+    "mean_2025_ptf_try_mwh": 2619.81,
+    "mean_2025_ptf_usd_mwh": 66.42,
+    "mean_2025_ptf_eur_mwh": 58.92,
+    "zero_or_near_zero_price_hours_2025": 121,
+    "hourly_profile_2025": [
+      {
+        "hour": 0,
+        "mean_ci": 445.8,
+        "mean_ptf_try": 2960.5,
+        "mean_ptf_usd": 75.05,
+        "mean_renewable_pct": 37.0
+      },
+      {
+        "hour": 1,
+        "mean_ci": 459.7,
+        "mean_ptf_try": 2810.8,
+        "mean_ptf_usd": 71.25,
+        "mean_renewable_pct": 35.4
+      },
+      {
+        "hour": 2,
+        "mean_ci": 469.8,
+        "mean_ptf_try": 2608.1,
+        "mean_ptf_usd": 66.12,
+        "mean_renewable_pct": 34.3
+      },
+      {
+        "hour": 3,
+        "mean_ci": 475.2,
+        "mean_ptf_try": 2533.2,
+        "mean_ptf_usd": 64.19,
+        "mean_renewable_pct": 33.9
+      },
+      {
+        "hour": 4,
+        "mean_ci": 477.8,
+        "mean_ptf_try": 2529.7,
+        "mean_ptf_usd": 64.14,
+        "mean_renewable_pct": 33.7
+      },
+      {
+        "hour": 5,
+        "mean_ci": 479.9,
+        "mean_ptf_try": 2585.9,
+        "mean_ptf_usd": 65.58,
+        "mean_renewable_pct": 33.4
+      },
+      {
+        "hour": 6,
+        "mean_ci": 479.8,
+        "mean_ptf_try": 2716.5,
+        "mean_ptf_usd": 68.81,
+        "mean_renewable_pct": 33.4
+      },
+      {
+        "hour": 7,
+        "mean_ci": 468.0,
+        "mean_ptf_try": 2445.8,
+        "mean_ptf_usd": 61.93,
+        "mean_renewable_pct": 35.3
+      },
+      {
+        "hour": 8,
+        "mean_ci": 444.4,
+        "mean_ptf_try": 2784.2,
+        "mean_ptf_usd": 70.65,
+        "mean_renewable_pct": 38.5
+      },
+      {
+        "hour": 9,
+        "mean_ci": 438.7,
+        "mean_ptf_try": 2587.6,
+        "mean_ptf_usd": 65.71,
+        "mean_renewable_pct": 39.8
+      },
+      {
+        "hour": 10,
+        "mean_ci": 439.9,
+        "mean_ptf_try": 2211.2,
+        "mean_ptf_usd": 56.15,
+        "mean_renewable_pct": 39.9
+      },
+      {
+        "hour": 11,
+        "mean_ci": 438.7,
+        "mean_ptf_try": 2121.2,
+        "mean_ptf_usd": 53.81,
+        "mean_renewable_pct": 40.3
+      },
+      {
+        "hour": 12,
+        "mean_ci": 441.1,
+        "mean_ptf_try": 1500.9,
+        "mean_ptf_usd": 38.2,
+        "mean_renewable_pct": 40.4
+      },
+      {
+        "hour": 13,
+        "mean_ci": 437.6,
+        "mean_ptf_try": 1855.2,
+        "mean_ptf_usd": 46.94,
+        "mean_renewable_pct": 40.5
+      },
+      {
+        "hour": 14,
+        "mean_ci": 430.7,
+        "mean_ptf_try": 2171.7,
+        "mean_ptf_usd": 54.95,
+        "mean_renewable_pct": 41.2
+      },
+      {
+        "hour": 15,
+        "mean_ci": 426.6,
+        "mean_ptf_try": 2226.5,
+        "mean_ptf_usd": 56.32,
+        "mean_renewable_pct": 41.0
+      },
+      {
+        "hour": 16,
+        "mean_ci": 419.7,
+        "mean_ptf_try": 2686.1,
+        "mean_ptf_usd": 67.95,
+        "mean_renewable_pct": 41.0
+      },
+      {
+        "hour": 17,
+        "mean_ci": 411.0,
+        "mean_ptf_try": 3003.7,
+        "mean_ptf_usd": 76.16,
+        "mean_renewable_pct": 41.3
+      },
+      {
+        "hour": 18,
+        "mean_ci": 408.7,
+        "mean_ptf_try": 3151.0,
+        "mean_ptf_usd": 79.96,
+        "mean_renewable_pct": 41.1
+      },
+      {
+        "hour": 19,
+        "mean_ci": 407.8,
+        "mean_ptf_try": 3245.6,
+        "mean_ptf_usd": 82.36,
+        "mean_renewable_pct": 41.1
+      },
+      {
+        "hour": 20,
+        "mean_ci": 408.1,
+        "mean_ptf_try": 3214.9,
+        "mean_ptf_usd": 81.57,
+        "mean_renewable_pct": 41.0
+      },
+      {
+        "hour": 21,
+        "mean_ci": 415.2,
+        "mean_ptf_try": 3209.1,
+        "mean_ptf_usd": 81.4,
+        "mean_renewable_pct": 40.1
+      },
+      {
+        "hour": 22,
+        "mean_ci": 421.8,
+        "mean_ptf_try": 2922.8,
+        "mean_ptf_usd": 74.04,
+        "mean_renewable_pct": 39.6
+      },
+      {
+        "hour": 23,
+        "mean_ci": 431.9,
+        "mean_ptf_try": 2793.1,
+        "mean_ptf_usd": 70.78,
+        "mean_renewable_pct": 38.5
+      }
+    ],
+    "renewable_quintiles_2025": {
+      "Q1 (Lowest Ren)": {
+        "mean_renewable_pct": 25.0,
+        "mean_ci": 521.1,
+        "mean_ptf_try": 2888.9,
+        "mean_ptf_usd": 71.5
+      },
+      "Q2": {
+        "mean_renewable_pct": 32.3,
+        "mean_ci": 473.9,
+        "mean_ptf_try": 2877.8,
+        "mean_ptf_usd": 72.54
+      },
+      "Q3": {
+        "mean_renewable_pct": 37.5,
+        "mean_ci": 443.6,
+        "mean_ptf_try": 2768.4,
+        "mean_ptf_usd": 70.46
+      },
+      "Q4": {
+        "mean_renewable_pct": 43.3,
+        "mean_ci": 412.8,
+        "mean_ptf_try": 2635.1,
+        "mean_ptf_usd": 67.25
+      },
+      "Q5 (Highest Ren)": {
+        "mean_renewable_pct": 53.9,
+        "mean_ci": 352.3,
+        "mean_ptf_try": 1928.9,
+        "mean_ptf_usd": 50.34
+      }
+    }
+  },
+  "pareto_simulation": {
+    "job_spec": {
+      "duration_hours": 6,
+      "power_kw": 7.8,
+      "min_block_hours": 2,
+      "pause_overhead_pct": 0.02
+    },
+    "ptf_forecast_assumption": "Published EP\u0130A\u015e Day-Ahead PTF for hours 1-24; 24h seasonal persistence for hours 25-48",
+    "ci_forecast_source": "CNN-LSTM P50 under Open-Meteo Historical Forecast weather",
+    "by_deadline": {
+      "24h": {
+        "flexible_start": [
+          {
+            "carbon_weight_alpha": 0.0,
+            "cost_weight": 1.0,
+            "label": "Cost-Only (PTF)",
+            "n_jobs": 1280,
+            "co2_savings_pct": -1.15,
+            "cost_savings_pct": 22.96,
+            "mean_wait_hours": 8.78,
+            "mean_pauses": 0.0,
+            "deadline_success_pct": 100.0,
+            "saved_kgco2_per_job": -0.256,
+            "saved_try_per_job": 30.69,
+            "saved_usd_per_job": 0.74
+          },
+          {
+            "carbon_weight_alpha": 0.2,
+            "cost_weight": 0.8,
+            "label": "Balanced (20% CO2 / 80% Cost)",
+            "n_jobs": 1280,
+            "co2_savings_pct": -0.04,
+            "cost_savings_pct": 22.46,
+            "mean_wait_hours": 8.94,
+            "mean_pauses": 0.0,
+            "deadline_success_pct": 100.0,
+            "saved_kgco2_per_job": -0.01,
+            "saved_try_per_job": 30.02,
+            "saved_usd_per_job": 0.72
+          },
+          {
+            "carbon_weight_alpha": 0.4,
+            "cost_weight": 0.6,
+            "label": "Balanced (40% CO2 / 60% Cost)",
+            "n_jobs": 1280,
+            "co2_savings_pct": 1.53,
+            "cost_savings_pct": 20.09,
+            "mean_wait_hours": 8.74,
+            "mean_pauses": 0.0,
+            "deadline_success_pct": 100.0,
+            "saved_kgco2_per_job": 0.338,
+            "saved_try_per_job": 26.85,
+            "saved_usd_per_job": 0.65
+          },
+          {
+            "carbon_weight_alpha": 0.5,
+            "cost_weight": 0.5,
+            "label": "Balanced (50% CO2 / 50% Cost)",
+            "n_jobs": 1280,
+            "co2_savings_pct": 3.35,
+            "cost_savings_pct": 16.41,
+            "mean_wait_hours": 8.59,
+            "mean_pauses": 0.0,
+            "deadline_success_pct": 100.0,
+            "saved_kgco2_per_job": 0.742,
+            "saved_try_per_job": 21.93,
+            "saved_usd_per_job": 0.53
+          },
+          {
+            "carbon_weight_alpha": 0.6,
+            "cost_weight": 0.4,
+            "label": "Balanced (60% CO2 / 40% Cost)",
+            "n_jobs": 1280,
+            "co2_savings_pct": 5.36,
+            "cost_savings_pct": 10.74,
+            "mean_wait_hours": 8.68,
+            "mean_pauses": 0.0,
+            "deadline_success_pct": 100.0,
+            "saved_kgco2_per_job": 1.19,
+            "saved_try_per_job": 14.35,
+            "saved_usd_per_job": 0.35
+          },
+          {
+            "carbon_weight_alpha": 0.7,
+            "cost_weight": 0.3,
+            "label": "Balanced (70% CO2 / 30% Cost)",
+            "n_jobs": 1280,
+            "co2_savings_pct": 6.97,
+            "cost_savings_pct": 3.24,
+            "mean_wait_hours": 8.79,
+            "mean_pauses": 0.0,
+            "deadline_success_pct": 100.0,
+            "saved_kgco2_per_job": 1.547,
+            "saved_try_per_job": 4.33,
+            "saved_usd_per_job": 0.11
+          },
+          {
+            "carbon_weight_alpha": 0.8,
+            "cost_weight": 0.2,
+            "label": "Balanced (80% CO2 / 20% Cost)",
+            "n_jobs": 1280,
+            "co2_savings_pct": 7.65,
+            "cost_savings_pct": -3.24,
+            "mean_wait_hours": 9.09,
+            "mean_pauses": 0.0,
+            "deadline_success_pct": 100.0,
+            "saved_kgco2_per_job": 1.698,
+            "saved_try_per_job": -4.34,
+            "saved_usd_per_job": -0.1
+          },
+          {
+            "carbon_weight_alpha": 1.0,
+            "cost_weight": 0.0,
+            "label": "Carbon-Only (CI)",
+            "n_jobs": 1280,
+            "co2_savings_pct": 7.74,
+            "cost_savings_pct": -10.64,
+            "mean_wait_hours": 9.03,
+            "mean_pauses": 0.0,
+            "deadline_success_pct": 100.0,
+            "saved_kgco2_per_job": 1.718,
+            "saved_try_per_job": -14.22,
+            "saved_usd_per_job": -0.34
+          }
+        ],
+        "pause_resume": [
+          {
+            "carbon_weight_alpha": 0.0,
+            "cost_weight": 1.0,
+            "label": "Cost-Only (PTF)",
+            "n_jobs": 1280,
+            "co2_savings_pct": -2.26,
+            "cost_savings_pct": 26.97,
+            "mean_wait_hours": 5.77,
+            "mean_pauses": 0.78,
+            "deadline_success_pct": 100.0,
+            "saved_kgco2_per_job": -0.502,
+            "saved_try_per_job": 36.04,
+            "saved_usd_per_job": 0.87
+          },
+          {
+            "carbon_weight_alpha": 0.2,
+            "cost_weight": 0.8,
+            "label": "Balanced (20% CO2 / 80% Cost)",
+            "n_jobs": 1280,
+            "co2_savings_pct": -1.14,
+            "cost_savings_pct": 26.35,
+            "mean_wait_hours": 6.16,
+            "mean_pauses": 0.69,
+            "deadline_success_pct": 100.0,
+            "saved_kgco2_per_job": -0.253,
+            "saved_try_per_job": 35.22,
+            "saved_usd_per_job": 0.85
+          },
+          {
+            "carbon_weight_alpha": 0.4,
+            "cost_weight": 0.6,
+            "label": "Balanced (40% CO2 / 60% Cost)",
+            "n_jobs": 1280,
+            "co2_savings_pct": 1.3,
+            "cost_savings_pct": 22.79,
+            "mean_wait_hours": 6.29,
+            "mean_pauses": 0.68,
+            "deadline_success_pct": 100.0,
+            "saved_kgco2_per_job": 0.289,
+            "saved_try_per_job": 30.45,
+            "saved_usd_per_job": 0.73
+          },
+          {
+            "carbon_weight_alpha": 0.5,
+            "cost_weight": 0.5,
+            "label": "Balanced (50% CO2 / 50% Cost)",
+            "n_jobs": 1280,
+            "co2_savings_pct": 3.45,
+            "cost_savings_pct": 18.33,
+            "mean_wait_hours": 6.25,
+            "mean_pauses": 0.71,
+            "deadline_success_pct": 100.0,
+            "saved_kgco2_per_job": 0.765,
+            "saved_try_per_job": 24.5,
+            "saved_usd_per_job": 0.59
+          },
+          {
+            "carbon_weight_alpha": 0.6,
+            "cost_weight": 0.4,
+            "label": "Balanced (60% CO2 / 40% Cost)",
+            "n_jobs": 1280,
+            "co2_savings_pct": 5.05,
+            "cost_savings_pct": 13.77,
+            "mean_wait_hours": 6.41,
+            "mean_pauses": 0.69,
+            "deadline_success_pct": 100.0,
+            "saved_kgco2_per_job": 1.12,
+            "saved_try_per_job": 18.4,
+            "saved_usd_per_job": 0.44
+          },
+          {
+            "carbon_weight_alpha": 0.7,
+            "cost_weight": 0.3,
+            "label": "Balanced (70% CO2 / 30% Cost)",
+            "n_jobs": 1280,
+            "co2_savings_pct": 6.8,
+            "cost_savings_pct": 5.69,
+            "mean_wait_hours": 6.84,
+            "mean_pauses": 0.51,
+            "deadline_success_pct": 100.0,
+            "saved_kgco2_per_job": 1.509,
+            "saved_try_per_job": 7.6,
+            "saved_usd_per_job": 0.18
+          },
+          {
+            "carbon_weight_alpha": 0.8,
+            "cost_weight": 0.2,
+            "label": "Balanced (80% CO2 / 20% Cost)",
+            "n_jobs": 1280,
+            "co2_savings_pct": 7.62,
+            "cost_savings_pct": -2.2,
+            "mean_wait_hours": 7.36,
+            "mean_pauses": 0.32,
+            "deadline_success_pct": 100.0,
+            "saved_kgco2_per_job": 1.692,
+            "saved_try_per_job": -2.94,
+            "saved_usd_per_job": -0.07
+          },
+          {
+            "carbon_weight_alpha": 1.0,
+            "cost_weight": 0.0,
+            "label": "Carbon-Only (CI)",
+            "n_jobs": 1280,
+            "co2_savings_pct": 7.93,
+            "cost_savings_pct": -11.08,
+            "mean_wait_hours": 7.52,
+            "mean_pauses": 0.2,
+            "deadline_success_pct": 100.0,
+            "saved_kgco2_per_job": 1.759,
+            "saved_try_per_job": -14.8,
+            "saved_usd_per_job": -0.35
+          }
+        ]
+      },
+      "48h": {
+        "flexible_start": [
+          {
+            "carbon_weight_alpha": 0.0,
+            "cost_weight": 1.0,
+            "label": "Cost-Only (PTF)",
+            "n_jobs": 1280,
+            "co2_savings_pct": -1.19,
+            "cost_savings_pct": 22.48,
+            "mean_wait_hours": 19.3,
+            "mean_pauses": 0.0,
+            "deadline_success_pct": 100.0,
+            "saved_kgco2_per_job": -0.265,
+            "saved_try_per_job": 30.04,
+            "saved_usd_per_job": 0.72
+          },
+          {
+            "carbon_weight_alpha": 0.2,
+            "cost_weight": 0.8,
+            "label": "Balanced (20% CO2 / 80% Cost)",
+            "n_jobs": 1280,
+            "co2_savings_pct": 2.07,
+            "cost_savings_pct": 26.07,
+            "mean_wait_hours": 20.6,
+            "mean_pauses": 0.0,
+            "deadline_success_pct": 100.0,
+            "saved_kgco2_per_job": 0.46,
+            "saved_try_per_job": 34.84,
+            "saved_usd_per_job": 0.84
+          },
+          {
+            "carbon_weight_alpha": 0.4,
+            "cost_weight": 0.6,
+            "label": "Balanced (40% CO2 / 60% Cost)",
+            "n_jobs": 1280,
+            "co2_savings_pct": 3.58,
+            "cost_savings_pct": 24.74,
+            "mean_wait_hours": 20.62,
+            "mean_pauses": 0.0,
+            "deadline_success_pct": 100.0,
+            "saved_kgco2_per_job": 0.795,
+            "saved_try_per_job": 33.07,
+            "saved_usd_per_job": 0.8
+          },
+          {
+            "carbon_weight_alpha": 0.5,
+            "cost_weight": 0.5,
+            "label": "Balanced (50% CO2 / 50% Cost)",
+            "n_jobs": 1280,
+            "co2_savings_pct": 5.01,
+            "cost_savings_pct": 21.69,
+            "mean_wait_hours": 20.69,
+            "mean_pauses": 0.0,
+            "deadline_success_pct": 100.0,
+            "saved_kgco2_per_job": 1.111,
+            "saved_try_per_job": 28.99,
+            "saved_usd_per_job": 0.7
+          },
+          {
+            "carbon_weight_alpha": 0.6,
+            "cost_weight": 0.4,
+            "label": "Balanced (60% CO2 / 40% Cost)",
+            "n_jobs": 1280,
+            "co2_savings_pct": 6.46,
+            "cost_savings_pct": 17.13,
+            "mean_wait_hours": 20.71,
+            "mean_pauses": 0.0,
+            "deadline_success_pct": 100.0,
+            "saved_kgco2_per_job": 1.434,
+            "saved_try_per_job": 22.89,
+            "saved_usd_per_job": 0.55
+          },
+          {
+            "carbon_weight_alpha": 0.7,
+            "cost_weight": 0.3,
+            "label": "Balanced (70% CO2 / 30% Cost)",
+            "n_jobs": 1280,
+            "co2_savings_pct": 7.99,
+            "cost_savings_pct": 10.38,
+            "mean_wait_hours": 20.68,
+            "mean_pauses": 0.0,
+            "deadline_success_pct": 100.0,
+            "saved_kgco2_per_job": 1.774,
+            "saved_try_per_job": 13.87,
+            "saved_usd_per_job": 0.34
+          },
+          {
+            "carbon_weight_alpha": 0.8,
+            "cost_weight": 0.2,
+            "label": "Balanced (80% CO2 / 20% Cost)",
+            "n_jobs": 1280,
+            "co2_savings_pct": 9.21,
+            "cost_savings_pct": 2.38,
+            "mean_wait_hours": 21.12,
+            "mean_pauses": 0.0,
+            "deadline_success_pct": 100.0,
+            "saved_kgco2_per_job": 2.044,
+            "saved_try_per_job": 3.18,
+            "saved_usd_per_job": 0.08
+          },
+          {
+            "carbon_weight_alpha": 1.0,
+            "cost_weight": 0.0,
+            "label": "Carbon-Only (CI)",
+            "n_jobs": 1280,
+            "co2_savings_pct": 9.27,
+            "cost_savings_pct": -8.53,
+            "mean_wait_hours": 21.36,
+            "mean_pauses": 0.0,
+            "deadline_success_pct": 100.0,
+            "saved_kgco2_per_job": 2.058,
+            "saved_try_per_job": -11.4,
+            "saved_usd_per_job": -0.27
+          }
+        ],
+        "pause_resume": [
+          {
+            "carbon_weight_alpha": 0.0,
+            "cost_weight": 1.0,
+            "label": "Cost-Only (PTF)",
+            "n_jobs": 1280,
+            "co2_savings_pct": -2.23,
+            "cost_savings_pct": 30.68,
+            "mean_wait_hours": 9.53,
+            "mean_pauses": 1.31,
+            "deadline_success_pct": 100.0,
+            "saved_kgco2_per_job": -0.494,
+            "saved_try_per_job": 41.0,
+            "saved_usd_per_job": 0.99
+          },
+          {
+            "carbon_weight_alpha": 0.2,
+            "cost_weight": 0.8,
+            "label": "Balanced (20% CO2 / 80% Cost)",
+            "n_jobs": 1280,
+            "co2_savings_pct": -0.92,
+            "cost_savings_pct": 31.76,
+            "mean_wait_hours": 9.74,
+            "mean_pauses": 1.31,
+            "deadline_success_pct": 100.0,
+            "saved_kgco2_per_job": -0.204,
+            "saved_try_per_job": 42.45,
+            "saved_usd_per_job": 1.02
+          },
+          {
+            "carbon_weight_alpha": 0.4,
+            "cost_weight": 0.6,
+            "label": "Balanced (40% CO2 / 60% Cost)",
+            "n_jobs": 1280,
+            "co2_savings_pct": 0.71,
+            "cost_savings_pct": 31.17,
+            "mean_wait_hours": 10.36,
+            "mean_pauses": 1.22,
+            "deadline_success_pct": 100.0,
+            "saved_kgco2_per_job": 0.158,
+            "saved_try_per_job": 41.66,
+            "saved_usd_per_job": 1.0
+          },
+          {
+            "carbon_weight_alpha": 0.5,
+            "cost_weight": 0.5,
+            "label": "Balanced (50% CO2 / 50% Cost)",
+            "n_jobs": 1280,
+            "co2_savings_pct": 2.18,
+            "cost_savings_pct": 28.49,
+            "mean_wait_hours": 10.91,
+            "mean_pauses": 1.16,
+            "deadline_success_pct": 100.0,
+            "saved_kgco2_per_job": 0.484,
+            "saved_try_per_job": 38.08,
+            "saved_usd_per_job": 0.92
+          },
+          {
+            "carbon_weight_alpha": 0.6,
+            "cost_weight": 0.4,
+            "label": "Balanced (60% CO2 / 40% Cost)",
+            "n_jobs": 1280,
+            "co2_savings_pct": 4.71,
+            "cost_savings_pct": 22.58,
+            "mean_wait_hours": 12.87,
+            "mean_pauses": 1.03,
+            "deadline_success_pct": 100.0,
+            "saved_kgco2_per_job": 1.045,
+            "saved_try_per_job": 30.18,
+            "saved_usd_per_job": 0.73
+          },
+          {
+            "carbon_weight_alpha": 0.7,
+            "cost_weight": 0.3,
+            "label": "Balanced (70% CO2 / 30% Cost)",
+            "n_jobs": 1280,
+            "co2_savings_pct": 7.89,
+            "cost_savings_pct": 12.38,
+            "mean_wait_hours": 14.41,
+            "mean_pauses": 0.82,
+            "deadline_success_pct": 100.0,
+            "saved_kgco2_per_job": 1.751,
+            "saved_try_per_job": 16.55,
+            "saved_usd_per_job": 0.4
+          },
+          {
+            "carbon_weight_alpha": 0.8,
+            "cost_weight": 0.2,
+            "label": "Balanced (80% CO2 / 20% Cost)",
+            "n_jobs": 1280,
+            "co2_savings_pct": 9.58,
+            "cost_savings_pct": 3.02,
+            "mean_wait_hours": 14.86,
+            "mean_pauses": 0.65,
+            "deadline_success_pct": 100.0,
+            "saved_kgco2_per_job": 2.126,
+            "saved_try_per_job": 4.04,
+            "saved_usd_per_job": 0.1
+          },
+          {
+            "carbon_weight_alpha": 1.0,
+            "cost_weight": 0.0,
+            "label": "Carbon-Only (CI)",
+            "n_jobs": 1280,
+            "co2_savings_pct": 9.88,
+            "cost_savings_pct": -10.47,
+            "mean_wait_hours": 14.62,
+            "mean_pauses": 0.61,
+            "deadline_success_pct": 100.0,
+            "saved_kgco2_per_job": 2.192,
+            "saved_try_per_job": -14.0,
+            "saved_usd_per_job": -0.33
+          }
+        ]
+      }
+    }
+  }
+}

@@ -15,7 +15,17 @@ Multi-horizon (1h–72h) probabilistic electricity grid carbon intensity forecas
 | **M2: ML Baselines (MLflow)** | Trees beat Seasonal Naive by `>= 20%` RMSE (24h–72h) | LightGBM & XGBoost beat Seasonal Naive by **+43.6% to +51.5% RMSE** across 24h, 48h, and 72h | Passed |
 | **M3: Best Forecasting Model** | CNN-LSTM & TFT tested; best `< 10%` MAPE + P10/P50/P90 + SHAP | All 4 models achieve **3.17%–3.94% MAPE** (ERA5) and **3.80%–4.56% MAPE** under realistic Open-Meteo Historical Forecasts; CQR-calibrated TFT PI80 coverage = **81.0%** | Passed |
 | **M4: Workload Simulator** | `8%–18%` CO2 savings (24h–48h deadlines), `100%` deadlines met | **9.27%–9.87% CO2 saved** (6h GPU job, 48h deadline, realistic forecast; up to **11.19%** for 2h jobs), **85.8% of Oracle**, **100% deadlines met** | Passed |
-| **M5: Working API & Dashboard** | FastAPI (GSF SDK format) + Streamlit + Docker on live data | FastAPI (`/emissions/forecasts/current`, `/schedule/optimize`), Plotly Streamlit dashboard, live EPİAŞ + Open-Meteo inference, Docker Compose & `15/15` passing tests | Passed |
+| **M5: Working API & Dashboard** | FastAPI (GSF SDK format) + Streamlit + Docker on live data | FastAPI (`/emissions/forecasts/current`, `/schedule/optimize`, `/schedule/export`, `/metrics/advanced`), VOLT // ANKARA UI + Plotly Streamlit, Docker Compose & `19/19` passing tests | Passed |
+
+---
+
+## Advanced Value-Add Research & Business Extensions
+
+1. **Carbon + Cost (EPİAŞ PTF) Pareto Co-Optimization (`src/data/fetch_ptf.py`, `src/scheduler/multi_objective.py`)**: Integrates 2023–2025 hourly EPİAŞ Day-Ahead Market Clearing Prices (`26,304` hours, 0 missing; 2025 mean `2,619.8 TL/MWh`). Proves that naive Carbon-Only scheduling increases electricity bills by `+10.47%` while naive Cost-Only increases CO₂ by `+2.23%`, whereas our **Win-Win Pareto Knee (`α = 0.70`)** cuts **both CO₂ (-7.89%) and electricity bills (-12.38%) simultaneously** with 100% deadline compliance.
+2. **Average vs. Marginal Emission Factor (MEF) Analysis (`src/analysis/marginal_emissions.py`)**: Applies Hawkes (2010) / Callaway et al. (2018) first-difference net-load regressions across Turkiye's 15 generation sources (`R² = 0.682`). Reveals that Turkiye's net-load MEF is **268.9 ± 1.1 gCO₂eq/kWh** (vs. `434.3 g` average CI) because **Dammed Hydro (47.3%)** and **Natural Gas (37.2%)** absorb hourly ramping while Coal (`9.0%`) runs largely as baseload.
+3. **4-Season Expanding-Window Walk-Forward CV, Slice Analysis & Hybrid Ensemble (`src/models/seasonal_cv_and_ensemble.py`)**: Validates across all four Turkish seasons (`8,760` full-year out-of-sample hours; 24h mean MAPE `4.00%`, beating Seasonal Naive by `+25.0%` to `+47.7%` in every season), audits hard regimes (workdays `3.45%`, wind ramps `5.24%`, holidays `8.72%`, religious Bayrams `10.22%`), and shows a zero-leakage **Tree + DL Hybrid Ensemble** beats every single individual model at 48h (`+0.95%` RMSE) and 72h (`+2.33%` RMSE) under realistic weather forecasts.
+4. **Turkiye AI Data Center Annual Impact & Financial ROI (`src/analysis/impact_roi.py`)**: Using a realistic 60%-shiftable portfolio (40% real-time inference untouched), a single **10 MW Turkish AI data center** at `α = 0.70` saves **1,714 tonnes CO₂/yr** (`78,729` mature trees), **11.80M TL/yr** in wholesale electricity bills, and **€137k/yr** in EU CBAM carbon value (`α = 0.60` scales to **56.9 ktCO₂/yr** and **€31.87M/yr** across a 500 MW 2030 national fleet).
+5. **Production Cluster Exporters (`src/scheduler/exporters.py`, `/schedule/export`)**: Converts any dispatch decision directly into ready-to-run **Slurm `sbatch --begin=...`** commands and **Kubernetes `CronJob` YAML** manifests (`Europe/Istanbul`).
 
 ---
 

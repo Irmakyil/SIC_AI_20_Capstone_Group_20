@@ -740,6 +740,81 @@ def make_supervised(df: pd.DataFrame, origin_feats: pd.DataFrame, horizon: int, 
     return best_model, study.best_params""",
     )
 
+    # =========================================================================
+    # PART 3: EXTENDED VALIDATION, MARKET CO-OPTIMIZATION & IMPACT (~1.5 pages)
+    # =========================================================================
+    mef = json.loads((REPORTS / "marginal_emissions.json").read_text(encoding="utf-8"))
+    seas = json.loads((REPORTS / "seasonal_ensemble_analysis.json").read_text(encoding="utf-8"))
+    par = json.loads((REPORTS / "multi_objective_pareto.json").read_text(encoding="utf-8"))
+    roi = json.loads((REPORTS / "turkiye_impact_roi.json").read_text(encoding="utf-8"))
+
+    add_part_heading(doc, "Part 3: Extended Analysis — Seasonal Generalization, Marginal Emissions & Market Co-Optimization")
+
+    cv24 = seas["walk_forward_4season_cv"]["24h"]["four_season_mean"]
+    cv72 = seas["walk_forward_4season_cv"]["72h"]["four_season_mean"]
+    slices = seas["hard_regime_slice_analysis_h24"]["slices"]
+    ens48 = seas["hybrid_ensemble"]["historical_forecast"]["48h"]
+    ens72 = seas["hybrid_ensemble"]["historical_forecast"]["72h"]
+    add_body(
+        doc,
+        f"To confirm that accuracy holds beyond the single chronological test holdout, we ran an expanding-window 4-season walk-forward evaluation across all 8,760 hours of 2024–2025 (Winter, Spring, Summer, Autumn). LightGBM averaged {cv24['mape_pct']:.2f}% MAPE at 24h (+{cv24['rmse_improvement_vs_naive_pct']:.1f}% RMSE over Seasonal Naive) and {cv72['mape_pct']:.2f}% MAPE at 72h (+{cv72['rmse_improvement_vs_naive_pct']:.1f}%). Slice checks showed {slices['Regular Workdays']['mape_pct']:.2f}% MAPE on workdays and {slices['High Wind Ramps (Top 10%)']['mape_pct']:.2f}% during top-10% wind ramps, while religious Bayrams remained the hardest edge case ({slices['Religious Bayrams']['mape_pct']:.2f}% MAPE) due to sharp industrial shutdowns. A zero-leakage hybrid ensemble (35% LightGBM, 25% XGBoost, 25% CNN-LSTM, 15% TFT) outperformed every individual model under realistic weather forecasts at 48h (RMSE {ens48['hybrid_ensemble']['rmse']:.2f}, +{ens48['rmse_gain_vs_best_single_pct']:.2f}%) and 72h (RMSE {ens72['hybrid_ensemble']['rmse']:.2f}, +{ens72['rmse_gain_vs_best_single_pct']:.2f}%).",
+    )
+
+    ov_mef = mef["overall"]
+    mf = ov_mef["marginal_fuel_shares_pct"]
+    add_body(
+        doc,
+        f"Because load shifting changes generation at the margin, we estimated Turkiye's empirical Marginal Emission Factor (MEF) using Hawkes (2010) / Callaway et al. (2018) net-load first-difference regressions across 2023–2025 (R^2 = {ov_mef['mef_net_load_r2']:.3f}). While Turkiye's average carbon intensity is {ov_mef['mean_aci_gco2_kwh']:.1f} gCO2eq/kWh, the net-load MEF is {ov_mef['mef_net_load_gco2_kwh']:.1f} ± {ov_mef['mef_net_load_se']:.1f} gCO2eq/kWh because dammed hydro ({mf['dammed_hydro']:.1f}%) and natural gas ({mf['natural_gas']:.1f}%) absorb most hourly ramping, whereas coal ({mf['coal_all']:.1f}%) operates largely as baseload. Standard average-CI scheduling already delivers 23.8%–29.7% marginal CO2 reduction, while a 50/50 ACI–MEF signal reaches up to 53.2% marginal reduction.",
+    )
+
+    p48 = {round(r["carbon_weight_alpha"], 2): r for r in par["pareto_simulation"]["by_deadline"]["48h"]["pause_resume"]}
+    dc10_bal = roi["single_10mw_ai_datacenter"]["balanced_alpha_0.7"]
+    dc10_ww = roi["single_10mw_ai_datacenter"]["win_win_alpha_0.6"]
+    nat500 = roi["national_scale_win_win_alpha_0.6"]["turkiye_2030_500mw"]
+    add_body(
+        doc,
+        f"To align environmental goals with data-center economics, we integrated 2023–2025 hourly EPİAŞ Day-Ahead Market Clearing Prices (PTF; 2025 mean {par['merit_order_analysis']['mean_2025_ptf_try_mwh']:.1f} TL/MWh) into a Pareto-weighted scheduler. Naive cost-only scheduling (α=0.0) cuts bills by {p48[0.0]['cost_savings_pct']:.1f}% but increases CO2 by {abs(p48[0.0]['co2_savings_pct']):.2f}%, while naive carbon-only scheduling (α=1.0) cuts CO2 by {p48[1.0]['co2_savings_pct']:.2f}% but raises electricity bills by {abs(p48[1.0]['cost_savings_pct']):.2f}% during expensive evening hydro peaks. Co-optimizing both objectives resolves this trade-off: at α=0.70, 6h GPU jobs save {p48[0.7]['co2_savings_pct']:.2f}% CO2 and {p48[0.7]['cost_savings_pct']:.2f}% on electricity bills simultaneously (100% deadline compliance). Under a realistic 60%-shiftable portfolio (40% real-time inference untouched), a single 10 MW Turkish AI data center saves {dc10_bal['saved_tonnes_co2_year']:,.0f} tCO2/year, {dc10_bal['saved_bill_million_try_year']:.1f}M TL/year in wholesale power, and €{dc10_bal['eu_cbam_carbon_value_eur_year']:,.0f}/year in EU CBAM carbon value (or {dc10_ww['saved_tonnes_co2_year']:,.0f} tCO2 and {dc10_ww['saved_bill_million_try_year']:.1f}M TL/year at α=0.60; scaling to {nat500['saved_tonnes_co2_year']/1000:.1f} ktCO2/year across a 500 MW national 2030 fleet). For direct operational adoption, the FastAPI service (/schedule/export) converts any dispatch schedule into ready-to-run Slurm sbatch commands and Kubernetes CronJob YAML manifests.",
+    )
+
+    add_table(
+        doc,
+        ["Extension", "Scope / Setting", "Key Quantitative Result"],
+        [
+            [
+                "4-Season Walk-Forward CV",
+                "Full 2024–2025 (8,760h)",
+                f"24h MAPE {cv24['mape_pct']:.2f}% (+{cv24['rmse_improvement_vs_naive_pct']:.1f}% vs Naive); 72h MAPE {cv72['mape_pct']:.2f}%",
+            ],
+            [
+                "Hybrid Ensemble (Tree+DL)",
+                "Historical Forecast test",
+                f"Beats all single models at 48h (+{ens48['rmse_gain_vs_best_single_pct']:.2f}%) & 72h (+{ens72['rmse_gain_vs_best_single_pct']:.2f}% RMSE)",
+            ],
+            [
+                "Marginal Emissions (MEF)",
+                "EPİAŞ 15-source net load",
+                f"MEF {ov_mef['mef_net_load_gco2_kwh']:.1f} g (Hydro {mf['dammed_hydro']:.1f}%, Gas {mf['natural_gas']:.1f}%, Coal {mf['coal_all']:.1f}%)",
+            ],
+            [
+                "Carbon + PTF Pareto",
+                "6h GPU job, 48h deadline",
+                f"α=0.70: -{p48[0.7]['co2_savings_pct']:.2f}% CO2 & -{p48[0.7]['cost_savings_pct']:.2f}% bill (vs +{abs(p48[1.0]['cost_savings_pct']):.1f}% bill at α=1.0)",
+            ],
+            [
+                "10 MW TR AI Data Center",
+                "60% shiftable, α=0.70 / 0.60",
+                f"{dc10_bal['saved_tonnes_co2_year']:,.0f} tCO2 & {dc10_bal['saved_bill_million_try_year']:.1f}M TL/yr ({dc10_ww['saved_bill_million_try_year']:.1f}M TL at α=0.60) + Slurm/K8s export",
+            ],
+        ],
+    )
+
+    add_figure(
+        doc,
+        "adv_03_carbon_cost_pareto.png",
+        "Figure 15: Turkiye 2025 diurnal Carbon Intensity vs. EPİAŞ PTF co-movement and the Carbon–Cost Pareto frontier across α ∈ [0, 1].",
+        width_in=5.6,
+    )
+
     OUT_PATH.parent.mkdir(parents=True, exist_ok=True)
     doc.save(str(OUT_PATH))
     print(f"Saved plain academic report -> {OUT_PATH.relative_to(ROOT)} ({OUT_PATH.stat().st_size / 1024:.1f} KB)")

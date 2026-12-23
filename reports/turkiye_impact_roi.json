@@ -1,0 +1,464 @@
+{
+  "assumptions": {
+    "pue": 1.25,
+    "average_it_utilization": 0.8,
+    "turkiye_mean_ci_gco2_kwh": 434.4,
+    "turkiye_2025_mean_ptf_try_mwh": 2619.81,
+    "turkiye_2025_mean_ptf_usd_mwh": 66.42,
+    "turkiye_2025_mean_ptf_eur_mwh": 58.92,
+    "tr_ets_eur_per_tonne_co2": 35.0,
+    "eu_cbam_eur_per_tonne_co2": 80.0,
+    "workload_portfolio": {
+      "realtime_inference_unshiftable": {
+        "share": 0.4,
+        "deadline": null,
+        "policy": "immediate"
+      },
+      "ai_training_finetuning_48h": {
+        "share": 0.35,
+        "deadline": "48h",
+        "policy": "pause_resume"
+      },
+      "batch_etl_embeddings_24h": {
+        "share": 0.25,
+        "deadline": "24h",
+        "policy": "flexible_start"
+      }
+    }
+  },
+  "single_10mw_ai_datacenter": {
+    "cost_only_alpha_0.0": {
+      "it_capacity_mw": 10.0,
+      "pue": 1.25,
+      "utilization": 0.8,
+      "annual_energy_gwh": 87.6,
+      "carbon_weight_alpha": 0.0,
+      "facility_co2_savings_pct": -1.07,
+      "facility_cost_savings_pct": 16.48,
+      "baseline_tonnes_co2_year": 38053.4,
+      "saved_tonnes_co2_year": -406.4,
+      "baseline_bill_million_try_year": 229.5,
+      "saved_bill_million_try_year": 37.82,
+      "saved_bill_usd_year": 958755.0,
+      "saved_bill_eur_year": 850494.0,
+      "tr_ets_carbon_value_eur_year": -14224.0,
+      "eu_cbam_carbon_value_eur_year": -32513.0,
+      "total_economic_value_eur_year_with_cbam": 817981.0,
+      "equivalents": {
+        "mature_trees_absorbed_year": -18668,
+        "passenger_cars_removed_year": -88
+      },
+      "workload_breakdown": {
+        "realtime_inference_unshiftable": {
+          "share_pct": 40.0,
+          "segment_co2_savings_pct": 0.0,
+          "segment_cost_savings_pct": 0.0
+        },
+        "ai_training_finetuning_48h": {
+          "share_pct": 35.0,
+          "segment_co2_savings_pct": -2.23,
+          "segment_cost_savings_pct": 30.68
+        },
+        "batch_etl_embeddings_24h": {
+          "share_pct": 25.0,
+          "segment_co2_savings_pct": -1.15,
+          "segment_cost_savings_pct": 22.96
+        }
+      }
+    },
+    "win_win_alpha_0.6": {
+      "it_capacity_mw": 10.0,
+      "pue": 1.25,
+      "utilization": 0.8,
+      "annual_energy_gwh": 87.6,
+      "carbon_weight_alpha": 0.6,
+      "facility_co2_savings_pct": 2.99,
+      "facility_cost_savings_pct": 10.59,
+      "baseline_tonnes_co2_year": 38053.4,
+      "saved_tonnes_co2_year": 1137.2,
+      "baseline_bill_million_try_year": 229.5,
+      "saved_bill_million_try_year": 24.3,
+      "saved_bill_usd_year": 616051.0,
+      "saved_bill_eur_year": 546488.0,
+      "tr_ets_carbon_value_eur_year": 39803.0,
+      "eu_cbam_carbon_value_eur_year": 90978.0,
+      "total_economic_value_eur_year_with_cbam": 637466.0,
+      "equivalents": {
+        "mature_trees_absorbed_year": 52238,
+        "passenger_cars_removed_year": 247
+      },
+      "workload_breakdown": {
+        "realtime_inference_unshiftable": {
+          "share_pct": 40.0,
+          "segment_co2_savings_pct": 0.0,
+          "segment_cost_savings_pct": 0.0
+        },
+        "ai_training_finetuning_48h": {
+          "share_pct": 35.0,
+          "segment_co2_savings_pct": 4.71,
+          "segment_cost_savings_pct": 22.58
+        },
+        "batch_etl_embeddings_24h": {
+          "share_pct": 25.0,
+          "segment_co2_savings_pct": 5.36,
+          "segment_cost_savings_pct": 10.74
+        }
+      }
+    },
+    "balanced_alpha_0.7": {
+      "it_capacity_mw": 10.0,
+      "pue": 1.25,
+      "utilization": 0.8,
+      "annual_energy_gwh": 87.6,
+      "carbon_weight_alpha": 0.7,
+      "facility_co2_savings_pct": 4.5,
+      "facility_cost_savings_pct": 5.14,
+      "baseline_tonnes_co2_year": 38053.4,
+      "saved_tonnes_co2_year": 1713.9,
+      "baseline_bill_million_try_year": 229.5,
+      "saved_bill_million_try_year": 11.8,
+      "saved_bill_usd_year": 299240.0,
+      "saved_bill_eur_year": 265450.0,
+      "tr_ets_carbon_value_eur_year": 59987.0,
+      "eu_cbam_carbon_value_eur_year": 137114.0,
+      "total_economic_value_eur_year_with_cbam": 402565.0,
+      "equivalents": {
+        "mature_trees_absorbed_year": 78729,
+        "passenger_cars_removed_year": 373
+      },
+      "workload_breakdown": {
+        "realtime_inference_unshiftable": {
+          "share_pct": 40.0,
+          "segment_co2_savings_pct": 0.0,
+          "segment_cost_savings_pct": 0.0
+        },
+        "ai_training_finetuning_48h": {
+          "share_pct": 35.0,
+          "segment_co2_savings_pct": 7.89,
+          "segment_cost_savings_pct": 12.38
+        },
+        "batch_etl_embeddings_24h": {
+          "share_pct": 25.0,
+          "segment_co2_savings_pct": 6.97,
+          "segment_cost_savings_pct": 3.24
+        }
+      }
+    },
+    "carbon_priority_alpha_0.8": {
+      "it_capacity_mw": 10.0,
+      "pue": 1.25,
+      "utilization": 0.8,
+      "annual_energy_gwh": 87.6,
+      "carbon_weight_alpha": 0.8,
+      "facility_co2_savings_pct": 5.27,
+      "facility_cost_savings_pct": 0.25,
+      "baseline_tonnes_co2_year": 38053.4,
+      "saved_tonnes_co2_year": 2003.7,
+      "baseline_bill_million_try_year": 229.5,
+      "saved_bill_million_try_year": 0.57,
+      "saved_bill_usd_year": 14371.0,
+      "saved_bill_eur_year": 12749.0,
+      "tr_ets_carbon_value_eur_year": 70130.0,
+      "eu_cbam_carbon_value_eur_year": 160296.0,
+      "total_economic_value_eur_year_with_cbam": 173045.0,
+      "equivalents": {
+        "mature_trees_absorbed_year": 92040,
+        "passenger_cars_removed_year": 436
+      },
+      "workload_breakdown": {
+        "realtime_inference_unshiftable": {
+          "share_pct": 40.0,
+          "segment_co2_savings_pct": 0.0,
+          "segment_cost_savings_pct": 0.0
+        },
+        "ai_training_finetuning_48h": {
+          "share_pct": 35.0,
+          "segment_co2_savings_pct": 9.58,
+          "segment_cost_savings_pct": 3.02
+        },
+        "batch_etl_embeddings_24h": {
+          "share_pct": 25.0,
+          "segment_co2_savings_pct": 7.65,
+          "segment_cost_savings_pct": -3.24
+        }
+      }
+    },
+    "carbon_only_alpha_1.0": {
+      "it_capacity_mw": 10.0,
+      "pue": 1.25,
+      "utilization": 0.8,
+      "annual_energy_gwh": 87.6,
+      "carbon_weight_alpha": 1.0,
+      "facility_co2_savings_pct": 5.39,
+      "facility_cost_savings_pct": -6.32,
+      "baseline_tonnes_co2_year": 38053.4,
+      "saved_tonnes_co2_year": 2052.2,
+      "baseline_bill_million_try_year": 229.5,
+      "saved_bill_million_try_year": -14.51,
+      "saved_bill_usd_year": -367984.0,
+      "saved_bill_eur_year": -326432.0,
+      "tr_ets_carbon_value_eur_year": 71828.0,
+      "eu_cbam_carbon_value_eur_year": 164178.0,
+      "total_economic_value_eur_year_with_cbam": -162254.0,
+      "equivalents": {
+        "mature_trees_absorbed_year": 94268,
+        "passenger_cars_removed_year": 446
+      },
+      "workload_breakdown": {
+        "realtime_inference_unshiftable": {
+          "share_pct": 40.0,
+          "segment_co2_savings_pct": 0.0,
+          "segment_cost_savings_pct": 0.0
+        },
+        "ai_training_finetuning_48h": {
+          "share_pct": 35.0,
+          "segment_co2_savings_pct": 9.88,
+          "segment_cost_savings_pct": -10.47
+        },
+        "batch_etl_embeddings_24h": {
+          "share_pct": 25.0,
+          "segment_co2_savings_pct": 7.74,
+          "segment_cost_savings_pct": -10.64
+        }
+      }
+    }
+  },
+  "national_scale_win_win_alpha_0.6": {
+    "facility_10mw": {
+      "it_capacity_mw": 10.0,
+      "pue": 1.25,
+      "utilization": 0.8,
+      "annual_energy_gwh": 87.6,
+      "carbon_weight_alpha": 0.6,
+      "facility_co2_savings_pct": 2.99,
+      "facility_cost_savings_pct": 10.59,
+      "baseline_tonnes_co2_year": 38053.4,
+      "saved_tonnes_co2_year": 1137.2,
+      "baseline_bill_million_try_year": 229.5,
+      "saved_bill_million_try_year": 24.3,
+      "saved_bill_usd_year": 616051.0,
+      "saved_bill_eur_year": 546488.0,
+      "tr_ets_carbon_value_eur_year": 39803.0,
+      "eu_cbam_carbon_value_eur_year": 90978.0,
+      "total_economic_value_eur_year_with_cbam": 637466.0,
+      "equivalents": {
+        "mature_trees_absorbed_year": 52238,
+        "passenger_cars_removed_year": 247
+      },
+      "workload_breakdown": {
+        "realtime_inference_unshiftable": {
+          "share_pct": 40.0,
+          "segment_co2_savings_pct": 0.0,
+          "segment_cost_savings_pct": 0.0
+        },
+        "ai_training_finetuning_48h": {
+          "share_pct": 35.0,
+          "segment_co2_savings_pct": 4.71,
+          "segment_cost_savings_pct": 22.58
+        },
+        "batch_etl_embeddings_24h": {
+          "share_pct": 25.0,
+          "segment_co2_savings_pct": 5.36,
+          "segment_cost_savings_pct": 10.74
+        }
+      }
+    },
+    "turkiye_near_term_150mw": {
+      "it_capacity_mw": 150.0,
+      "pue": 1.25,
+      "utilization": 0.8,
+      "annual_energy_gwh": 1314.0,
+      "carbon_weight_alpha": 0.6,
+      "facility_co2_savings_pct": 2.99,
+      "facility_cost_savings_pct": 10.59,
+      "baseline_tonnes_co2_year": 570801.6,
+      "saved_tonnes_co2_year": 17058.4,
+      "baseline_bill_million_try_year": 3442.43,
+      "saved_bill_million_try_year": 364.48,
+      "saved_bill_usd_year": 9240770.0,
+      "saved_bill_eur_year": 8197323.0,
+      "tr_ets_carbon_value_eur_year": 597044.0,
+      "eu_cbam_carbon_value_eur_year": 1364672.0,
+      "total_economic_value_eur_year_with_cbam": 9561995.0,
+      "equivalents": {
+        "mature_trees_absorbed_year": 783574,
+        "passenger_cars_removed_year": 3708
+      },
+      "workload_breakdown": {
+        "realtime_inference_unshiftable": {
+          "share_pct": 40.0,
+          "segment_co2_savings_pct": 0.0,
+          "segment_cost_savings_pct": 0.0
+        },
+        "ai_training_finetuning_48h": {
+          "share_pct": 35.0,
+          "segment_co2_savings_pct": 4.71,
+          "segment_cost_savings_pct": 22.58
+        },
+        "batch_etl_embeddings_24h": {
+          "share_pct": 25.0,
+          "segment_co2_savings_pct": 5.36,
+          "segment_cost_savings_pct": 10.74
+        }
+      }
+    },
+    "turkiye_2030_500mw": {
+      "it_capacity_mw": 500.0,
+      "pue": 1.25,
+      "utilization": 0.8,
+      "annual_energy_gwh": 4380.0,
+      "carbon_weight_alpha": 0.6,
+      "facility_co2_savings_pct": 2.99,
+      "facility_cost_savings_pct": 10.59,
+      "baseline_tonnes_co2_year": 1902672.0,
+      "saved_tonnes_co2_year": 56861.4,
+      "baseline_bill_million_try_year": 11474.77,
+      "saved_bill_million_try_year": 1214.95,
+      "saved_bill_usd_year": 30802567.0,
+      "saved_bill_eur_year": 27324409.0,
+      "tr_ets_carbon_value_eur_year": 1990147.0,
+      "eu_cbam_carbon_value_eur_year": 4548908.0,
+      "total_economic_value_eur_year_with_cbam": 31873317.0,
+      "equivalents": {
+        "mature_trees_absorbed_year": 2611913,
+        "passenger_cars_removed_year": 12361
+      },
+      "workload_breakdown": {
+        "realtime_inference_unshiftable": {
+          "share_pct": 40.0,
+          "segment_co2_savings_pct": 0.0,
+          "segment_cost_savings_pct": 0.0
+        },
+        "ai_training_finetuning_48h": {
+          "share_pct": 35.0,
+          "segment_co2_savings_pct": 4.71,
+          "segment_cost_savings_pct": 22.58
+        },
+        "batch_etl_embeddings_24h": {
+          "share_pct": 25.0,
+          "segment_co2_savings_pct": 5.36,
+          "segment_cost_savings_pct": 10.74
+        }
+      }
+    }
+  },
+  "national_scale_carbon_priority_alpha_0.8": {
+    "facility_10mw": {
+      "it_capacity_mw": 10.0,
+      "pue": 1.25,
+      "utilization": 0.8,
+      "annual_energy_gwh": 87.6,
+      "carbon_weight_alpha": 0.8,
+      "facility_co2_savings_pct": 5.27,
+      "facility_cost_savings_pct": 0.25,
+      "baseline_tonnes_co2_year": 38053.4,
+      "saved_tonnes_co2_year": 2003.7,
+      "baseline_bill_million_try_year": 229.5,
+      "saved_bill_million_try_year": 0.57,
+      "saved_bill_usd_year": 14371.0,
+      "saved_bill_eur_year": 12749.0,
+      "tr_ets_carbon_value_eur_year": 70130.0,
+      "eu_cbam_carbon_value_eur_year": 160296.0,
+      "total_economic_value_eur_year_with_cbam": 173045.0,
+      "equivalents": {
+        "mature_trees_absorbed_year": 92040,
+        "passenger_cars_removed_year": 436
+      },
+      "workload_breakdown": {
+        "realtime_inference_unshiftable": {
+          "share_pct": 40.0,
+          "segment_co2_savings_pct": 0.0,
+          "segment_cost_savings_pct": 0.0
+        },
+        "ai_training_finetuning_48h": {
+          "share_pct": 35.0,
+          "segment_co2_savings_pct": 9.58,
+          "segment_cost_savings_pct": 3.02
+        },
+        "batch_etl_embeddings_24h": {
+          "share_pct": 25.0,
+          "segment_co2_savings_pct": 7.65,
+          "segment_cost_savings_pct": -3.24
+        }
+      }
+    },
+    "turkiye_near_term_150mw": {
+      "it_capacity_mw": 150.0,
+      "pue": 1.25,
+      "utilization": 0.8,
+      "annual_energy_gwh": 1314.0,
+      "carbon_weight_alpha": 0.8,
+      "facility_co2_savings_pct": 5.27,
+      "facility_cost_savings_pct": 0.25,
+      "baseline_tonnes_co2_year": 570801.6,
+      "saved_tonnes_co2_year": 30055.6,
+      "baseline_bill_million_try_year": 3442.43,
+      "saved_bill_million_try_year": 8.5,
+      "saved_bill_usd_year": 215571.0,
+      "saved_bill_eur_year": 191230.0,
+      "tr_ets_carbon_value_eur_year": 1051945.0,
+      "eu_cbam_carbon_value_eur_year": 2404445.0,
+      "total_economic_value_eur_year_with_cbam": 2595674.0,
+      "equivalents": {
+        "mature_trees_absorbed_year": 1380595,
+        "passenger_cars_removed_year": 6534
+      },
+      "workload_breakdown": {
+        "realtime_inference_unshiftable": {
+          "share_pct": 40.0,
+          "segment_co2_savings_pct": 0.0,
+          "segment_cost_savings_pct": 0.0
+        },
+        "ai_training_finetuning_48h": {
+          "share_pct": 35.0,
+          "segment_co2_savings_pct": 9.58,
+          "segment_cost_savings_pct": 3.02
+        },
+        "batch_etl_embeddings_24h": {
+          "share_pct": 25.0,
+          "segment_co2_savings_pct": 7.65,
+          "segment_cost_savings_pct": -3.24
+        }
+      }
+    },
+    "turkiye_2030_500mw": {
+      "it_capacity_mw": 500.0,
+      "pue": 1.25,
+      "utilization": 0.8,
+      "annual_energy_gwh": 4380.0,
+      "carbon_weight_alpha": 0.8,
+      "facility_co2_savings_pct": 5.27,
+      "facility_cost_savings_pct": 0.25,
+      "baseline_tonnes_co2_year": 1902672.0,
+      "saved_tonnes_co2_year": 100185.2,
+      "baseline_bill_million_try_year": 11474.77,
+      "saved_bill_million_try_year": 28.34,
+      "saved_bill_usd_year": 718571.0,
+      "saved_bill_eur_year": 637432.0,
+      "tr_ets_carbon_value_eur_year": 3506482.0,
+      "eu_cbam_carbon_value_eur_year": 8014816.0,
+      "total_economic_value_eur_year_with_cbam": 8652247.0,
+      "equivalents": {
+        "mature_trees_absorbed_year": 4601984,
+        "passenger_cars_removed_year": 21779
+      },
+      "workload_breakdown": {
+        "realtime_inference_unshiftable": {
+          "share_pct": 40.0,
+          "segment_co2_savings_pct": 0.0,
+          "segment_cost_savings_pct": 0.0
+        },
+        "ai_training_finetuning_48h": {
+          "share_pct": 35.0,
+          "segment_co2_savings_pct": 9.58,
+          "segment_cost_savings_pct": 3.02
+        },
+        "batch_etl_embeddings_24h": {
+          "share_pct": 25.0,
+          "segment_co2_savings_pct": 7.65,
+          "segment_cost_savings_pct": -3.24
+        }
+      }
+    }
+  }
+}

@@ -19,6 +19,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from src.api.inference import get_engine
+from src.scheduler.exporters import generate_k8s_cronjob_yaml, generate_slurm_script
+from src.scheduler.multi_objective import schedule_carbon_cost
 from src.scheduler.policies import (
     JobSpec,
     schedule_flexible_start,
@@ -80,11 +82,24 @@ class ScheduleRequest(BaseModel):
     power_kw: float = Field(7.8, gt=0.0, le=50000.0, description="Job facility power draw (kW)")
     policy: Literal["flexible_start", "pause_resume"] = "pause_resume"
     risk_mode: Literal["p50", "p90"] = "p50"
+    carbon_weight: float = Field(
+        1.0,
+        ge=0.0,
+        le=1.0,
+        description="Pareto weight alpha: 1.0=Carbon-Only, 0.7=Win-Win Carbon+Cost, 0.0=Cost-Only (EPİAŞ PTF)",
+    )
     min_block_hours: int = Field(2, ge=1, le=24)
     pause_overhead_pct: float = Field(0.02, ge=0.0, le=0.25)
     model: Literal["cnn_lstm", "tft"] = "cnn_lstm"
     mode: Literal["live", "replay"] = "replay"
     origin_index: int | None = None
+
+
+class ScheduleExportRequest(ScheduleRequest):
+    job_name: str = Field("tr-llm-finetune", min_length=1, max_length=60)
+    command: str = Field("python train.py --epochs 20", min_length=1, max_length=300)
+    gpus: int = Field(8, ge=1, le=256)
+    image: str = Field("nvcr.io/nvidia/pytorch:24.08-py3", min_length=1, max_length=200)
 
 
 @app.get("/health")
@@ -170,8 +185,53 @@ def optimize_schedule(req: ScheduleRequest) -> dict:
     )
 
     r_imm = schedule_immediate(p50, job, actual)
-    sched_fn = schedule_pause_resume if req.policy == "pause_resume" else schedule_flexible_start
-    r_opt = sched_fn(signal, job, actual)
+    ptf_fc = np.asarray(fc.get("ptf_forecast_try_mwh", [2600.0] * 72), dtype=float)
+    ptf_act = (
+        np.asarray(fc["ptf_actual_try_mwh"], dtype=float)
+        if fc.get("ptf_actual_try_mwh") is not None
+        else ptf_fc
+    )
+    ptf_usd = (
+        np.asarray(fc["ptf_actual_usd_mwh"], dtype=float)
+        if fc.get("ptf_actual_usd_mwh") is not None
+        else None
+    )
+
+    if req.carbon_weight < 1.0:
+        mo_res = schedule_carbon_cost(
+            signal,
+            ptf_fc,
+            job,
+            carbon_weight=req.carbon_weight,
+            policy=req.policy,
+            actual_ci=actual if actual is not None else p50,
+            actual_ptf_try=ptf_act,
+            actual_ptf_usd=ptf_usd,
+        )
+        r_opt = mo_res
+        cost_summary = {
+            "carbon_weight_alpha": round(req.carbon_weight, 2),
+            "immediate_try": round(mo_res.immediate_cost_try, 2),
+            "scheduled_try": round(mo_res.actual_cost_try, 2),
+            "saved_try": round(mo_res.immediate_cost_try - mo_res.actual_cost_try, 2),
+            "savings_pct": round(mo_res.cost_savings_pct, 2),
+        }
+    else:
+        sched_fn = schedule_pause_resume if req.policy == "pause_resume" else schedule_flexible_start
+        r_opt = sched_fn(signal, job, actual)
+        idx_c = np.asarray(r_opt.active_hours, dtype=int)
+        imm_idx_c = np.asarray(r_imm.active_hours, dtype=int)
+        extra_mwh = (r_opt.num_pauses * job.pause_overhead_pct * job.power_kw) / 1000.0
+        mwh_h = job.power_kw / 1000.0
+        imm_try = float(np.sum(ptf_act[imm_idx_c]) * mwh_h)
+        opt_try = float(np.sum(ptf_act[idx_c]) * mwh_h + extra_mwh * float(np.mean(ptf_act[idx_c])))
+        cost_summary = {
+            "carbon_weight_alpha": 1.0,
+            "immediate_try": round(imm_try, 2),
+            "scheduled_try": round(opt_try, 2),
+            "saved_try": round(imm_try - opt_try, 2),
+            "savings_pct": round((imm_try - opt_try) / max(imm_try, 1e-9) * 100.0, 2),
+        }
 
     # Evaluate predicted expected emissions (under P50) alongside risk-signal score
     imm_pred_kg = r_imm.predicted_gco2 / 1000.0
@@ -188,6 +248,7 @@ def optimize_schedule(req: ScheduleRequest) -> dict:
         "origin_time": fc["origin_time"],
         "policy": r_opt.policy,
         "risk_mode": req.risk_mode,
+        "carbon_weight": round(req.carbon_weight, 2),
         "fallback_reason": fc["fallback_reason"],
         "schedule": {
             "active_hours": r_opt.active_hours,
@@ -205,6 +266,7 @@ def optimize_schedule(req: ScheduleRequest) -> dict:
             "savings_pct": round(pred_savings_pct, 2),
         },
         "emissions_actual": None,
+        "cost_estimated": cost_summary,
         "forecast": fc,
     }
 
@@ -222,6 +284,41 @@ def optimize_schedule(req: ScheduleRequest) -> dict:
     return response
 
 
+@app.post("/schedule/export")
+def export_schedule_manifests(req: ScheduleExportRequest) -> dict:
+    """Optimize a workload and emit ready-to-run Slurm sbatch & Kubernetes CronJob manifests."""
+    opt = optimize_schedule(req)
+    start_ts = opt["schedule"]["active_timestamps"][0]
+    co2_sav = opt["emissions_predicted"]["savings_pct"]
+    cost_sav = opt["cost_estimated"]["savings_pct"]
+
+    return {
+        "job_name": req.job_name,
+        "planned_start_tr": start_ts,
+        "emissions_predicted": opt["emissions_predicted"],
+        "cost_estimated": opt["cost_estimated"],
+        "slurm": generate_slurm_script(
+            job_name=req.job_name,
+            start_timestamp=start_ts,
+            duration_hours=req.duration_hours,
+            command=req.command,
+            gpus=req.gpus,
+            expected_savings_pct=co2_sav,
+            expected_cost_savings_pct=cost_sav,
+        ),
+        "kubernetes": generate_k8s_cronjob_yaml(
+            job_name=req.job_name,
+            start_timestamp=start_ts,
+            duration_hours=req.duration_hours,
+            image=req.image,
+            command=req.command,
+            gpus=req.gpus,
+            expected_savings_pct=co2_sav,
+            expected_cost_savings_pct=cost_sav,
+        ),
+    }
+
+
 @app.get("/metrics/summary")
 def get_metrics_summary() -> dict:
     """Return verified M1–M4 project reports for dashboards and audits."""
@@ -233,6 +330,24 @@ def get_metrics_summary() -> dict:
         "phase5_scheduler_simulation": "scheduler_simulation_metrics.json",
         "shap_top_features": "shap_top_features.json",
         "tft_interpretability": "tft_interpretability.json",
+    }
+    payload = {}
+    for key, fname in files.items():
+        path = reports_dir / fname
+        if path.exists():
+            payload[key] = json.loads(path.read_text(encoding="utf-8"))
+    return payload
+
+
+@app.get("/metrics/advanced")
+def get_advanced_metrics() -> dict:
+    """Return advanced value-add research reports (MEF, 4-Season CV, Pareto Cost-Carbon, ROI)."""
+    reports_dir = ROOT / "reports"
+    files = {
+        "marginal_emissions": "marginal_emissions.json",
+        "seasonal_cv_and_ensemble": "seasonal_ensemble_analysis.json",
+        "carbon_cost_pareto": "multi_objective_pareto.json",
+        "turkiye_impact_roi": "turkiye_impact_roi.json",
     }
     payload = {}
     for key, fname in files.items():

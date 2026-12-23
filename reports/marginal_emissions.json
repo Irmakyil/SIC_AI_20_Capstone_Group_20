@@ -1,0 +1,880 @@
+{
+  "methodology": "Hawkes (2010) / Callaway et al. (2018) first-difference net-load OLS on 2023-2025 EP\u0130A\u015e 15-source generation",
+  "n_hours_analyzed": 26039,
+  "overall": {
+    "mean_aci_gco2_kwh": 434.26,
+    "mef_net_load_gco2_kwh": 268.93,
+    "mef_net_load_se": 1.14,
+    "mef_net_load_r2": 0.682,
+    "mef_raw_hawkes_gco2_kwh": 263.25,
+    "mef_raw_hawkes_r2": 0.6287,
+    "marginal_fuel_shares_pct": {
+      "dammed_hydro": 47.29,
+      "natural_gas": 37.2,
+      "coal_all": 8.96,
+      "other_dispatchable": 6.55
+    }
+  },
+  "by_season": {
+    "Spring": {
+      "mean_aci": 376.69,
+      "mef_net_load": 273.77,
+      "mef_se": 2.2,
+      "mef_r2": 0.7026,
+      "marginal_share_hydro_pct": 46.69,
+      "marginal_share_gas_pct": 33.29,
+      "marginal_share_coal_pct": 11.83
+    },
+    "Summer": {
+      "mean_aci": 431.9,
+      "mef_net_load": 247.86,
+      "mef_se": 2.32,
+      "mef_r2": 0.6338,
+      "marginal_share_hydro_pct": 51.5,
+      "marginal_share_gas_pct": 34.56,
+      "marginal_share_coal_pct": 7.86
+    },
+    "Autumn": {
+      "mean_aci": 477.49,
+      "mef_net_load": 284.28,
+      "mef_se": 2.35,
+      "mef_r2": 0.6931,
+      "marginal_share_hydro_pct": 45.37,
+      "marginal_share_gas_pct": 39.2,
+      "marginal_share_coal_pct": 9.72
+    },
+    "Winter": {
+      "mean_aci": 452.24,
+      "mef_net_load": 268.29,
+      "mef_se": 2.21,
+      "mef_r2": 0.6967,
+      "marginal_share_hydro_pct": 46.06,
+      "marginal_share_gas_pct": 40.66,
+      "marginal_share_coal_pct": 6.87
+    }
+  },
+  "by_hour": [
+    {
+      "hour": 0,
+      "mean_aci": 436.03,
+      "mef_net_load": 348.51,
+      "mef_se": 19.26,
+      "mef_r2": 0.2316,
+      "mef_raw_hawkes": 294.19,
+      "marginal_share_hydro_pct": 40.41,
+      "marginal_share_gas_pct": 41.48,
+      "marginal_share_coal_pct": 16.51,
+      "marginal_share_other_pct": 1.6
+    },
+    {
+      "hour": 1,
+      "mean_aci": 449.77,
+      "mef_net_load": 276.25,
+      "mef_se": 15.55,
+      "mef_r2": 0.2244,
+      "mef_raw_hawkes": 219.69,
+      "marginal_share_hydro_pct": 51.66,
+      "marginal_share_gas_pct": 34.4,
+      "marginal_share_coal_pct": 11.52,
+      "marginal_share_other_pct": 2.42
+    },
+    {
+      "hour": 2,
+      "mean_aci": 460.4,
+      "mef_net_load": 322.74,
+      "mef_se": 15.92,
+      "mef_r2": 0.2733,
+      "mef_raw_hawkes": 270.43,
+      "marginal_share_hydro_pct": 41.25,
+      "marginal_share_gas_pct": 43.41,
+      "marginal_share_coal_pct": 12.08,
+      "marginal_share_other_pct": 3.26
+    },
+    {
+      "hour": 3,
+      "mean_aci": 465.77,
+      "mef_net_load": 349.63,
+      "mef_se": 13.13,
+      "mef_r2": 0.3934,
+      "mef_raw_hawkes": 320.14,
+      "marginal_share_hydro_pct": 35.28,
+      "marginal_share_gas_pct": 48.29,
+      "marginal_share_coal_pct": 12.63,
+      "marginal_share_other_pct": 3.79
+    },
+    {
+      "hour": 4,
+      "mean_aci": 468.23,
+      "mef_net_load": 378.99,
+      "mef_se": 10.97,
+      "mef_r2": 0.5215,
+      "mef_raw_hawkes": 351.75,
+      "marginal_share_hydro_pct": 29.73,
+      "marginal_share_gas_pct": 52.76,
+      "marginal_share_coal_pct": 13.68,
+      "marginal_share_other_pct": 3.83
+    },
+    {
+      "hour": 5,
+      "mean_aci": 471.66,
+      "mef_net_load": 331.49,
+      "mef_se": 7.42,
+      "mef_r2": 0.6461,
+      "mef_raw_hawkes": 330.61,
+      "marginal_share_hydro_pct": 39.19,
+      "marginal_share_gas_pct": 43.71,
+      "marginal_share_coal_pct": 12.88,
+      "marginal_share_other_pct": 4.22
+    },
+    {
+      "hour": 6,
+      "mean_aci": 473.28,
+      "mef_net_load": 378.81,
+      "mef_se": 5.48,
+      "mef_r2": 0.814,
+      "mef_raw_hawkes": 402.95,
+      "marginal_share_hydro_pct": 29.03,
+      "marginal_share_gas_pct": 51.73,
+      "marginal_share_coal_pct": 14.16,
+      "marginal_share_other_pct": 5.08
+    },
+    {
+      "hour": 7,
+      "mean_aci": 464.76,
+      "mef_net_load": 412.68,
+      "mef_se": 5.17,
+      "mef_r2": 0.8563,
+      "mef_raw_hawkes": 450.74,
+      "marginal_share_hydro_pct": 22.32,
+      "marginal_share_gas_pct": 56.51,
+      "marginal_share_coal_pct": 15.7,
+      "marginal_share_other_pct": 5.46
+    },
+    {
+      "hour": 8,
+      "mean_aci": 442.55,
+      "mef_net_load": 341.75,
+      "mef_se": 5.74,
+      "mef_r2": 0.7754,
+      "mef_raw_hawkes": 338.4,
+      "marginal_share_hydro_pct": 35.5,
+      "marginal_share_gas_pct": 44.98,
+      "marginal_share_coal_pct": 13.55,
+      "marginal_share_other_pct": 5.96
+    },
+    {
+      "hour": 9,
+      "mean_aci": 433.72,
+      "mef_net_load": 317.12,
+      "mef_se": 6.49,
+      "mef_r2": 0.6871,
+      "mef_raw_hawkes": 327.52,
+      "marginal_share_hydro_pct": 40.23,
+      "marginal_share_gas_pct": 38.83,
+      "marginal_share_coal_pct": 14.08,
+      "marginal_share_other_pct": 6.85
+    },
+    {
+      "hour": 10,
+      "mean_aci": 432.65,
+      "mef_net_load": 292.11,
+      "mef_se": 10.82,
+      "mef_r2": 0.4019,
+      "mef_raw_hawkes": 291.96,
+      "marginal_share_hydro_pct": 45.98,
+      "marginal_share_gas_pct": 32.95,
+      "marginal_share_coal_pct": 14.41,
+      "marginal_share_other_pct": 6.67
+    },
+    {
+      "hour": 11,
+      "mean_aci": 430.49,
+      "mef_net_load": 336.69,
+      "mef_se": 10.66,
+      "mef_r2": 0.477,
+      "mef_raw_hawkes": 310.16,
+      "marginal_share_hydro_pct": 42.5,
+      "marginal_share_gas_pct": 33.07,
+      "marginal_share_coal_pct": 19.9,
+      "marginal_share_other_pct": 4.53
+    },
+    {
+      "hour": 12,
+      "mean_aci": 432.39,
+      "mef_net_load": 340.64,
+      "mef_se": 11.06,
+      "mef_r2": 0.4754,
+      "mef_raw_hawkes": 322.06,
+      "marginal_share_hydro_pct": 39.77,
+      "marginal_share_gas_pct": 38.77,
+      "marginal_share_coal_pct": 17.05,
+      "marginal_share_other_pct": 4.41
+    },
+    {
+      "hour": 13,
+      "mean_aci": 430.29,
+      "mef_net_load": 398.65,
+      "mef_se": 8.79,
+      "mef_r2": 0.6525,
+      "mef_raw_hawkes": 377.86,
+      "marginal_share_hydro_pct": 33.4,
+      "marginal_share_gas_pct": 36.19,
+      "marginal_share_coal_pct": 25.88,
+      "marginal_share_other_pct": 4.52
+    },
+    {
+      "hour": 14,
+      "mean_aci": 424.54,
+      "mef_net_load": 323.07,
+      "mef_se": 10.96,
+      "mef_r2": 0.4425,
+      "mef_raw_hawkes": 309.56,
+      "marginal_share_hydro_pct": 42.81,
+      "marginal_share_gas_pct": 39.48,
+      "marginal_share_coal_pct": 14.44,
+      "marginal_share_other_pct": 3.27
+    },
+    {
+      "hour": 15,
+      "mean_aci": 421.95,
+      "mef_net_load": 387.73,
+      "mef_se": 9.01,
+      "mef_r2": 0.6289,
+      "mef_raw_hawkes": 416.18,
+      "marginal_share_hydro_pct": 31.8,
+      "marginal_share_gas_pct": 47.42,
+      "marginal_share_coal_pct": 17.89,
+      "marginal_share_other_pct": 2.89
+    },
+    {
+      "hour": 16,
+      "mean_aci": 414.7,
+      "mef_net_load": 342.96,
+      "mef_se": 10.13,
+      "mef_r2": 0.5177,
+      "mef_raw_hawkes": 387.73,
+      "marginal_share_hydro_pct": 36.83,
+      "marginal_share_gas_pct": 46.04,
+      "marginal_share_coal_pct": 13.06,
+      "marginal_share_other_pct": 4.07
+    },
+    {
+      "hour": 17,
+      "mean_aci": 407.03,
+      "mef_net_load": 304.79,
+      "mef_se": 10.62,
+      "mef_r2": 0.4399,
+      "mef_raw_hawkes": 333.69,
+      "marginal_share_hydro_pct": 40.86,
+      "marginal_share_gas_pct": 41.69,
+      "marginal_share_coal_pct": 10.81,
+      "marginal_share_other_pct": 6.63
+    },
+    {
+      "hour": 18,
+      "mean_aci": 405.69,
+      "mef_net_load": 284.62,
+      "mef_se": 6.02,
+      "mef_r2": 0.674,
+      "mef_raw_hawkes": 315.45,
+      "marginal_share_hydro_pct": 45.28,
+      "marginal_share_gas_pct": 36.9,
+      "marginal_share_coal_pct": 11.1,
+      "marginal_share_other_pct": 6.72
+    },
+    {
+      "hour": 19,
+      "mean_aci": 404.79,
+      "mef_net_load": 172.81,
+      "mef_se": 4.8,
+      "mef_r2": 0.542,
+      "mef_raw_hawkes": 195.29,
+      "marginal_share_hydro_pct": 63.65,
+      "marginal_share_gas_pct": 23.69,
+      "marginal_share_coal_pct": 4.81,
+      "marginal_share_other_pct": 7.85
+    },
+    {
+      "hour": 20,
+      "mean_aci": 404.96,
+      "mef_net_load": 132.24,
+      "mef_se": 4.37,
+      "mef_r2": 0.4552,
+      "mef_raw_hawkes": 134.18,
+      "marginal_share_hydro_pct": 71.34,
+      "marginal_share_gas_pct": 18.34,
+      "marginal_share_coal_pct": 2.84,
+      "marginal_share_other_pct": 7.47
+    },
+    {
+      "hour": 21,
+      "mean_aci": 409.86,
+      "mef_net_load": 182.4,
+      "mef_se": 10.49,
+      "mef_r2": 0.2166,
+      "mef_raw_hawkes": 169.45,
+      "marginal_share_hydro_pct": 62.64,
+      "marginal_share_gas_pct": 22.38,
+      "marginal_share_coal_pct": 6.73,
+      "marginal_share_other_pct": 8.25
+    },
+    {
+      "hour": 22,
+      "mean_aci": 413.83,
+      "mef_net_load": 182.74,
+      "mef_se": 26.69,
+      "mef_r2": 0.0411,
+      "mef_raw_hawkes": -22.02,
+      "marginal_share_hydro_pct": 65.4,
+      "marginal_share_gas_pct": 21.78,
+      "marginal_share_coal_pct": 7.19,
+      "marginal_share_other_pct": 5.63
+    },
+    {
+      "hour": 23,
+      "mean_aci": 422.1,
+      "mef_net_load": 355.2,
+      "mef_se": 17.42,
+      "mef_r2": 0.2768,
+      "mef_raw_hawkes": 264.93,
+      "marginal_share_hydro_pct": 35.18,
+      "marginal_share_gas_pct": 50.38,
+      "marginal_share_coal_pct": 12.02,
+      "marginal_share_other_pct": 2.42
+    }
+  ],
+  "seasonal_hourly_lookup": {
+    "Spring": {
+      "0": {
+        "mef": 291.85,
+        "se": 38.72,
+        "aci": 377.97
+      },
+      "1": {
+        "mef": 300.72,
+        "se": 34.54,
+        "aci": 388.91
+      },
+      "2": {
+        "mef": 379.99,
+        "se": 34.85,
+        "aci": 396.02
+      },
+      "3": {
+        "mef": 381.67,
+        "se": 21.6,
+        "aci": 398.64
+      },
+      "4": {
+        "mef": 348.05,
+        "se": 19.74,
+        "aci": 399.22
+      },
+      "5": {
+        "mef": 331.61,
+        "se": 19.37,
+        "aci": 403.2
+      },
+      "6": {
+        "mef": 370.56,
+        "se": 16.11,
+        "aci": 407.57
+      },
+      "7": {
+        "mef": 413.35,
+        "se": 12.39,
+        "aci": 399.02
+      },
+      "8": {
+        "mef": 345.32,
+        "se": 9.84,
+        "aci": 382.36
+      },
+      "9": {
+        "mef": 349.38,
+        "se": 14.39,
+        "aci": 377.51
+      },
+      "10": {
+        "mef": 422.47,
+        "se": 22.46,
+        "aci": 374.8
+      },
+      "11": {
+        "mef": 431.05,
+        "se": 23.42,
+        "aci": 370.28
+      },
+      "12": {
+        "mef": 310.85,
+        "se": 18.15,
+        "aci": 373.24
+      },
+      "13": {
+        "mef": 305.08,
+        "se": 14.99,
+        "aci": 370.26
+      },
+      "14": {
+        "mef": 295.55,
+        "se": 17.79,
+        "aci": 367.43
+      },
+      "15": {
+        "mef": 352.11,
+        "se": 17.2,
+        "aci": 367.19
+      },
+      "16": {
+        "mef": 394.06,
+        "se": 18.36,
+        "aci": 363.89
+      },
+      "17": {
+        "mef": 409.42,
+        "se": 15.27,
+        "aci": 361.24
+      },
+      "18": {
+        "mef": 320.84,
+        "se": 14.71,
+        "aci": 363.35
+      },
+      "19": {
+        "mef": 244.26,
+        "se": 12.82,
+        "aci": 359.85
+      },
+      "20": {
+        "mef": 187.96,
+        "se": 14.2,
+        "aci": 353.85
+      },
+      "21": {
+        "mef": 200.55,
+        "se": 21.05,
+        "aci": 357.57
+      },
+      "22": {
+        "mef": 16.07,
+        "se": 44.54,
+        "aci": 360.32
+      },
+      "23": {
+        "mef": 257.52,
+        "se": 34.04,
+        "aci": 367.14
+      }
+    },
+    "Summer": {
+      "0": {
+        "mef": 293.57,
+        "se": 31.42,
+        "aci": 432.28
+      },
+      "1": {
+        "mef": 173.98,
+        "se": 35.38,
+        "aci": 446.24
+      },
+      "2": {
+        "mef": 317.61,
+        "se": 31.67,
+        "aci": 458.61
+      },
+      "3": {
+        "mef": 339.3,
+        "se": 32.88,
+        "aci": 465.86
+      },
+      "4": {
+        "mef": 390.3,
+        "se": 29.06,
+        "aci": 470.0
+      },
+      "5": {
+        "mef": 340.6,
+        "se": 19.7,
+        "aci": 477.11
+      },
+      "6": {
+        "mef": 546.83,
+        "se": 28.16,
+        "aci": 479.62
+      },
+      "7": {
+        "mef": 475.46,
+        "se": 14.42,
+        "aci": 469.69
+      },
+      "8": {
+        "mef": 391.62,
+        "se": 8.5,
+        "aci": 449.19
+      },
+      "9": {
+        "mef": 324.56,
+        "se": 14.16,
+        "aci": 440.67
+      },
+      "10": {
+        "mef": 313.46,
+        "se": 21.32,
+        "aci": 437.02
+      },
+      "11": {
+        "mef": 384.47,
+        "se": 23.71,
+        "aci": 432.45
+      },
+      "12": {
+        "mef": 307.01,
+        "se": 22.57,
+        "aci": 433.13
+      },
+      "13": {
+        "mef": 417.38,
+        "se": 20.85,
+        "aci": 427.44
+      },
+      "14": {
+        "mef": 218.85,
+        "se": 23.37,
+        "aci": 417.72
+      },
+      "15": {
+        "mef": 390.64,
+        "se": 26.36,
+        "aci": 412.93
+      },
+      "16": {
+        "mef": 415.07,
+        "se": 24.77,
+        "aci": 406.91
+      },
+      "17": {
+        "mef": 415.26,
+        "se": 20.41,
+        "aci": 403.03
+      },
+      "18": {
+        "mef": 339.26,
+        "se": 13.02,
+        "aci": 402.78
+      },
+      "19": {
+        "mef": 257.8,
+        "se": 17.7,
+        "aci": 399.19
+      },
+      "20": {
+        "mef": 170.75,
+        "se": 17.36,
+        "aci": 391.89
+      },
+      "21": {
+        "mef": 84.15,
+        "se": 15.17,
+        "aci": 393.77
+      },
+      "22": {
+        "mef": 152.04,
+        "se": 32.04,
+        "aci": 403.83
+      },
+      "23": {
+        "mef": 303.73,
+        "se": 31.38,
+        "aci": 415.67
+      }
+    },
+    "Autumn": {
+      "0": {
+        "mef": 353.74,
+        "se": 40.36,
+        "aci": 485.98
+      },
+      "1": {
+        "mef": 372.13,
+        "se": 29.8,
+        "aci": 500.17
+      },
+      "2": {
+        "mef": 444.78,
+        "se": 26.6,
+        "aci": 510.71
+      },
+      "3": {
+        "mef": 484.8,
+        "se": 30.53,
+        "aci": 516.23
+      },
+      "4": {
+        "mef": 546.72,
+        "se": 26.04,
+        "aci": 518.65
+      },
+      "5": {
+        "mef": 528.58,
+        "se": 24.06,
+        "aci": 519.34
+      },
+      "6": {
+        "mef": 392.05,
+        "se": 13.44,
+        "aci": 519.63
+      },
+      "7": {
+        "mef": 403.84,
+        "se": 11.64,
+        "aci": 510.72
+      },
+      "8": {
+        "mef": 346.29,
+        "se": 12.15,
+        "aci": 482.8
+      },
+      "9": {
+        "mef": 307.13,
+        "se": 15.17,
+        "aci": 473.37
+      },
+      "10": {
+        "mef": 303.03,
+        "se": 25.8,
+        "aci": 474.37
+      },
+      "11": {
+        "mef": 408.99,
+        "se": 22.65,
+        "aci": 472.2
+      },
+      "12": {
+        "mef": 418.96,
+        "se": 23.54,
+        "aci": 475.8
+      },
+      "13": {
+        "mef": 495.05,
+        "se": 23.23,
+        "aci": 471.82
+      },
+      "14": {
+        "mef": 387.39,
+        "se": 25.37,
+        "aci": 466.21
+      },
+      "15": {
+        "mef": 451.95,
+        "se": 18.41,
+        "aci": 463.99
+      },
+      "16": {
+        "mef": 358.29,
+        "se": 26.89,
+        "aci": 455.74
+      },
+      "17": {
+        "mef": 274.45,
+        "se": 24.02,
+        "aci": 441.23
+      },
+      "18": {
+        "mef": 231.12,
+        "se": 12.11,
+        "aci": 434.17
+      },
+      "19": {
+        "mef": 103.48,
+        "se": 9.18,
+        "aci": 435.34
+      },
+      "20": {
+        "mef": 151.36,
+        "se": 20.51,
+        "aci": 443.42
+      },
+      "21": {
+        "mef": 254.69,
+        "se": 35.59,
+        "aci": 452.77
+      },
+      "22": {
+        "mef": 282.93,
+        "se": 49.33,
+        "aci": 459.47
+      },
+      "23": {
+        "mef": 413.05,
+        "se": 33.49,
+        "aci": 470.58
+      }
+    },
+    "Winter": {
+      "0": {
+        "mef": 403.04,
+        "se": 41.59,
+        "aci": 448.93
+      },
+      "1": {
+        "mef": 392.48,
+        "se": 31.46,
+        "aci": 464.67
+      },
+      "2": {
+        "mef": 452.7,
+        "se": 37.35,
+        "aci": 477.09
+      },
+      "3": {
+        "mef": 476.47,
+        "se": 33.54,
+        "aci": 483.21
+      },
+      "4": {
+        "mef": 557.41,
+        "se": 29.8,
+        "aci": 485.94
+      },
+      "5": {
+        "mef": 523.96,
+        "se": 30.52,
+        "aci": 487.8
+      },
+      "6": {
+        "mef": 491.87,
+        "se": 19.28,
+        "aci": 486.83
+      },
+      "7": {
+        "mef": 401.81,
+        "se": 15.84,
+        "aci": 478.6
+      },
+      "8": {
+        "mef": 290.55,
+        "se": 15.7,
+        "aci": 458.74
+      },
+      "9": {
+        "mef": 300.39,
+        "se": 11.52,
+        "aci": 444.45
+      },
+      "10": {
+        "mef": 212.27,
+        "se": 18.89,
+        "aci": 445.79
+      },
+      "11": {
+        "mef": 245.17,
+        "se": 21.47,
+        "aci": 447.8
+      },
+      "12": {
+        "mef": 314.28,
+        "se": 24.77,
+        "aci": 452.5
+      },
+      "13": {
+        "mef": 403.1,
+        "se": 17.88,
+        "aci": 452.47
+      },
+      "14": {
+        "mef": 309.2,
+        "se": 21.43,
+        "aci": 447.68
+      },
+      "15": {
+        "mef": 304.58,
+        "se": 17.18,
+        "aci": 444.56
+      },
+      "16": {
+        "mef": 278.19,
+        "se": 20.11,
+        "aci": 436.39
+      },
+      "17": {
+        "mef": 281.08,
+        "se": 22.35,
+        "aci": 425.05
+      },
+      "18": {
+        "mef": 218.71,
+        "se": 10.12,
+        "aci": 422.43
+      },
+      "19": {
+        "mef": 150.97,
+        "se": 12.78,
+        "aci": 425.5
+      },
+      "20": {
+        "mef": 285.67,
+        "se": 28.92,
+        "aci": 431.58
+      },
+      "21": {
+        "mef": 321.58,
+        "se": 41.61,
+        "aci": 436.26
+      },
+      "22": {
+        "mef": 227.81,
+        "se": 51.11,
+        "aci": 432.61
+      },
+      "23": {
+        "mef": 319.14,
+        "se": 33.59,
+        "aci": 436.24
+      }
+    }
+  },
+  "scheduling_impact": {
+    "signal_source": "realistic_historical_forecast_cnn_lstm_p50",
+    "job_spec": {
+      "duration_hours": 6,
+      "deadline_hours": 48,
+      "power_kw": 7.8
+    },
+    "scheduling_comparison": {
+      "flexible_start": {
+        "n_jobs": 1280,
+        "strategies": {
+          "aci_guided": {
+            "average_co2_savings_pct": 9.27,
+            "marginal_co2_savings_pct": 23.8
+          },
+          "mef_guided": {
+            "average_co2_savings_pct": 6.73,
+            "marginal_co2_savings_pct": 37.87
+          },
+          "blended_50_50": {
+            "average_co2_savings_pct": 7.89,
+            "marginal_co2_savings_pct": 37.72
+          }
+        }
+      },
+      "pause_resume": {
+        "n_jobs": 1280,
+        "strategies": {
+          "aci_guided": {
+            "average_co2_savings_pct": 9.87,
+            "marginal_co2_savings_pct": 29.69
+          },
+          "mef_guided": {
+            "average_co2_savings_pct": 8.04,
+            "marginal_co2_savings_pct": 53.27
+          },
+          "blended_50_50": {
+            "average_co2_savings_pct": 8.2,
+            "marginal_co2_savings_pct": 53.23
+          }
+        }
+      }
+    }
+  }
+}

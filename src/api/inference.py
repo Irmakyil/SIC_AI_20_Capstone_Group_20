@@ -91,6 +91,43 @@ class ForecastEngine:
         ]
         self.hourly_telemetry = pd.read_parquet(hourly_path, columns=h_cols)
 
+        # Load EPİAŞ PTF (Day-Ahead Market Clearing Price) if available
+        ptf_path = path_from_config("processed_dir") / "hourly_ptf.parquet"
+        if ptf_path.exists():
+            self.hourly_ptf: pd.DataFrame | None = pd.read_parquet(ptf_path)
+            self._ptf_diurnal_try = (
+                self.hourly_ptf[self.hourly_ptf.index.year == self.hourly_ptf.index.year.max()]
+                .groupby(lambda ts: ts.hour)["ptf_try_mwh"]
+                .mean()
+                .to_dict()
+            )
+        else:
+            self.hourly_ptf = None
+            self._ptf_diurnal_try = {h: 2600.0 for h in range(24)}
+
+    def _ptf_for_window(self, origin_ts: pd.Timestamp, is_live: bool = False) -> dict:
+        """Return 72h forecast & actual PTF (TL/MWh) aligned with origin_ts+1h..+72h."""
+        ts_list = [origin_ts + pd.Timedelta(hours=h) for h in range(1, 73)]
+        if not is_live and self.hourly_ptf is not None:
+            sub = self.hourly_ptf.reindex(ts_list)
+            if sub["ptf_try_mwh"].notna().all():
+                act_try = sub["ptf_try_mwh"].to_numpy(dtype=float)
+                act_usd = sub["ptf_usd_mwh"].to_numpy(dtype=float)
+                # Operational Day-Ahead availability: 1..24h published, 25..72h seasonal 24h persistence
+                fc_try = np.concatenate([act_try[:24], act_try[:24], act_try[:24]])
+                return {
+                    "ptf_forecast_try_mwh": np.round(fc_try, 2).tolist(),
+                    "ptf_actual_try_mwh": np.round(act_try, 2).tolist(),
+                    "ptf_actual_usd_mwh": np.round(act_usd, 2).tolist(),
+                }
+        # Live / fallback: typical 2025 diurnal EPİAŞ PTF curve
+        fc_try = np.array([self._ptf_diurnal_try.get(t.hour, 2600.0) for t in ts_list], dtype=float)
+        return {
+            "ptf_forecast_try_mwh": np.round(fc_try, 2).tolist(),
+            "ptf_actual_try_mwh": None,
+            "ptf_actual_usd_mwh": None,
+        }
+
     @property
     def has_epias_credentials(self) -> bool:
         return bool(os.getenv("EPTR_USERNAME") and os.getenv("EPTR_PASSWORD"))
@@ -220,6 +257,7 @@ class ForecastEngine:
                     timestamps = [
                         (origin_ts + pd.Timedelta(hours=h)).isoformat() for h in range(1, 73)
                     ]
+                    ptf_info = self._ptf_for_window(origin_ts, is_live=True)
                     return {
                         "source": "live_epias_open_meteo",
                         "model": model_name,
@@ -231,6 +269,7 @@ class ForecastEngine:
                         "p50": np.round(preds[:, 1].astype(float), 2).tolist(),
                         "p90": np.round(preds[:, 2].astype(float), 2).tolist(),
                         "actual": None,
+                        **ptf_info,
                         "grid_snapshot": snapshot,
                         "fallback_reason": None,
                     }
@@ -264,6 +303,11 @@ class ForecastEngine:
             "ankara_temp_c": round(float(row["ankara_temperature_2m"]), 1),
         }
 
+        ptf_info = self._ptf_for_window(origin_ts, is_live=False)
+        if self.hourly_ptf is not None and origin_ts in self.hourly_ptf.index:
+            snapshot["ptf_try_mwh"] = round(float(self.hourly_ptf.loc[origin_ts, "ptf_try_mwh"]), 1)
+            snapshot["ptf_usd_mwh"] = round(float(self.hourly_ptf.loc[origin_ts, "ptf_usd_mwh"]), 2)
+
         return {
             "source": "replay_fallback" if fallback_reason else "unseen_test_replay_hist_forecast",
             "model": model_name,
@@ -276,6 +320,7 @@ class ForecastEngine:
             "p50": np.round(preds[:, 1].astype(float), 2).tolist(),
             "p90": np.round(preds[:, 2].astype(float), 2).tolist(),
             "actual": np.round(actual.astype(float), 2).tolist(),
+            **ptf_info,
             "grid_snapshot": snapshot,
             "fallback_reason": fallback_reason,
         }
