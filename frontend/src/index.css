@@ -3,29 +3,29 @@
 :root {
   color-scheme: light dark;
 
-  /* VOLT // ANKARA — Sovereign AI Data Center & Turkiye Grid Ops Palette */
-  --bg-light: #f6f8fa;
-  --bg-dark: #090c10;
+  /* Architectural Engineering Schematic Palette — zero neon, zero AI slop */
+  --bg-light: #f4f4f1;
+  --bg-dark: #0e1116;
   --surface-light: #ffffff;
-  --surface-dark: #10151c;
-  --surface-subtle-light: #eef2f6;
-  --surface-subtle-dark: #161d26;
-  --border-light: #d8e0e8;
-  --border-dark: #222c3a;
-  --ink-light: #0f172a;
-  --ink-dark: #f1f5f9;
-  --muted-light: #526071;
-  --muted-dark: #8b9bb0;
-  --accent-light: #059669;
+  --surface-dark: #151921;
+  --surface-subtle-light: #ecece7;
+  --surface-subtle-dark: #1c222d;
+  --border-light: #d7d7d0;
+  --border-dark: #27303e;
+  --ink-light: #14171a;
+  --ink-dark: #eef2f6;
+  --muted-light: #5c636a;
+  --muted-dark: #93a0b2;
+  --accent-light: #047857;
   --accent-dark: #10b981;
-  --accent-soft-light: #d1fae5;
+  --accent-soft-light: #dcfce7;
   --accent-soft-dark: #063527;
-  --solar-light: #d97706;
+  --solar-light: #b45309;
   --solar-dark: #f59e0b;
-  --wind-light: #0284c7;
-  --wind-dark: #22d3ee;
-  --warn-light: #dc2626;
-  --warn-dark: #fb923c;
+  --wind-light: #0369a1;
+  --wind-dark: #38bdf8;
+  --warn-light: #b91c1c;
+  --warn-dark: #f87171;
   --baseline-light: #64748b;
   --baseline-dark: #64748b;
 
@@ -350,4 +350,56 @@ body {
   text-align: center;
   font-size: 0.875rem;
   color: var(--muted);
+}
+
+/* 3D Spatial Floating Callout Pins (CSS2DRenderer) */
+.dc3d-pin {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: 7px;
+  border: 1px solid color-mix(in srgb, var(--border) 90%, transparent);
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
+  cursor: pointer;
+  transition: transform 0.16s ease, border-color 0.16s ease;
+  user-select: none;
+}
+
+.dc3d-pin:hover {
+  transform: translateY(-2px);
+  border-color: var(--ink);
+}
+
+.dc3d-pin-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  background: var(--accent);
+  flex-shrink: 0;
+}
+
+.dc3d-pin-text {
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  line-height: 1.15;
+}
+
+.dc3d-pin-title {
+  font-family: "Space Grotesk", "Inter", sans-serif;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.dc3d-pin-sub {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 9px;
+  color: var(--muted);
+  white-space: nowrap;
 }

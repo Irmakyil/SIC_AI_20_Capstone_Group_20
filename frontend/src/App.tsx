@@ -4,95 +4,176 @@ import NumberFlow from "@number-flow/react";
 import { Toaster, toast } from "sonner";
 import {
   Activity,
-  ArrowRight,
+  AlertTriangle,
   BarChart3,
-  CheckCircle2,
+  Box,
   Copy,
-  Download,
-  FileSpreadsheet,
+  Layers,
   Moon,
+  PanelRightClose,
+  PanelRightOpen,
   Pause,
   Play,
   Radio,
   RefreshCw,
-  Search,
+  Scale,
+  Server,
+  ShieldAlert,
+  ShieldCheck,
+  Sliders,
   Sun,
+  Terminal,
+  X,
   Zap,
 } from "lucide-react";
 import {
+  exportScheduleManifests,
+  fetchAdvancedMetrics,
   fetchHealth,
   fetchMetricsSummary,
   optimizeSchedule,
   type DataMode,
+  type ExportManifestResponse,
   type ForecastModel,
   type RiskMode,
   type ScheduleResponse,
+  type SchedulingPolicy,
 } from "@/lib/api";
-import { formatTrTime } from "@/lib/utils";
-import { Button } from "@/components/ui/primitives";
-import { TurkiyeGridMap } from "@/components/TurkiyeGridMap";
-import { JobQueueRail, type QueuedJob } from "@/components/JobQueueRail";
-import { CarbonChart } from "@/components/CarbonChart";
-import { CarbonGradeBar } from "@/components/CarbonGradeBar";
-import { ScheduleTable } from "@/components/ScheduleTable";
-import { CommandMenu } from "@/components/CommandMenu";
-import { BenchmarksDrawer } from "@/components/BenchmarksDrawer";
+import { cn, formatTrTime } from "@/lib/utils";
+import { DataCenter3DScene } from "@/components/DataCenter3DScene";
+import { DataCenterArchitecturalStage } from "@/components/DataCenterArchitecturalStage";
+import type { RackState, SimulatedRack } from "@/components/DataCenterFloor";
+import { RackElevationInspector } from "@/components/RackElevationInspector";
+import { CarbonPtfChart } from "@/components/CarbonPtfChart";
+import { AdvancedEvidenceView } from "@/components/AdvancedEvidenceView";
 
-type MainView = "scheduler" | "results";
+type AppView = "studio3d" | "blueprint2d" | "evidence";
+type CaseId = "winwin" | "carbon_trap" | "rebound" | "custom";
+type InspectorTab = "rack" | "chart" | "export";
 
-const INITIAL_JOBS: QueuedJob[] = [
+interface CasePreset {
+  id: CaseId;
+  code: string;
+  shortTitle: string;
+  title: string;
+  summary: string;
+  alpha: number;
+  duration: number;
+  deadline: number;
+  powerKw: number;
+  policy: SchedulingPolicy;
+}
+
+const CASES: CasePreset[] = [
   {
-    id: "job-llm",
-    name: "LLM-7B Fine-Tuning",
-    clusterLabel: "8×H100 · PUE 1.2",
-    powerKw: 7.8,
-    durationHours: 6,
-    deadlineHours: 48,
+    id: "winwin",
+    code: "01",
+    shortTitle: "Kazan-Kazan",
+    title: "Kazan-Kazan Pareto (α = 0.70)",
+    summary: "Karbon + EPİAŞ PTF birlikte optimize edilir; eğitim kabinleri temiz ve ucuz saatlere kayar.",
+    alpha: 0.7,
+    duration: 6,
+    deadline: 48,
+    powerKw: 120.0,
     policy: "pause_resume",
   },
   {
-    id: "job-vision",
-    name: "Vision Batch Eval",
-    clusterLabel: "4×A100",
-    powerKw: 3.2,
-    durationHours: 4,
-    deadlineHours: 24,
+    id: "carbon_trap",
+    code: "02",
+    shortTitle: "Karbon Tuzağı",
+    title: "Sadece Karbon Tuzağı (α = 1.00)",
+    summary: "Akşam 19:00 hidro saatleri temizdir ama EPİAŞ PTF pik yaptığı için elektrik faturası +%10,5 artar.",
+    alpha: 1.0,
+    duration: 6,
+    deadline: 48,
+    powerKw: 120.0,
+    policy: "pause_resume",
+  },
+  {
+    id: "rebound",
+    code: "03",
+    shortTitle: "Rebound",
+    title: "Rebound Şoku & Kapasite Sınırı",
+    summary: "24 iş aynı temiz saate yığılırsa trafo %98 pik yapar; ClusterCapacityCap yükü %67 yumuşatır.",
+    alpha: 0.7,
+    duration: 6,
+    deadline: 48,
+    powerKw: 120.0,
     policy: "flexible_start",
   },
   {
-    id: "job-etl",
-    name: "Gece ETL & Embedding",
-    clusterLabel: "Batch Cluster",
-    powerKw: 15.0,
-    durationHours: 8,
-    deadlineHours: 48,
+    id: "custom",
+    code: "04",
+    shortTitle: "Özel & Slurm",
+    title: "Özel İş & Slurm / K8s Çıktısı",
+    summary: "Kendi kabin gücünü, süreni ve α dengeni ayarla; tek tıkla sbatch veya CronJob YAML kopyala.",
+    alpha: 0.7,
+    duration: 6,
+    deadline: 48,
+    powerKw: 120.0,
     policy: "pause_resume",
   },
 ];
 
-export default function App() {
-  const [view, setView] = React.useState<MainView>("scheduler");
-  const [jobs, setJobs] = React.useState<QueuedJob[]>(INITIAL_JOBS);
-  const [selectedJobId, setSelectedJobId] = React.useState<string>(INITIAL_JOBS[0].id);
+function computeBatchHours(p50: number[], ptf: number[], alpha: number): number[] {
+  const n = Math.min(24, p50.length, ptf.length);
+  if (n < 4) return [0, 1, 2, 3];
+  const ciWin = p50.slice(0, n);
+  const ptfWin = ptf.slice(0, n);
+  const ciMin = Math.min(...ciWin);
+  const ciRng = Math.max(Math.max(...ciWin) - ciMin, 1);
+  const ptfMin = Math.min(...ptfWin);
+  const ptfRng = Math.max(Math.max(...ptfWin) - ptfMin, 1);
+  const scores = ciWin.map(
+    (c, i) => alpha * ((c - ciMin) / ciRng) + (1 - alpha) * ((ptfWin[i] - ptfMin) / ptfRng)
+  );
+  let bestStart = 0;
+  let bestSum = Infinity;
+  for (let s = 0; s <= n - 4; s++) {
+    const sum = scores[s] + scores[s + 1] + scores[s + 2] + scores[s + 3];
+    if (sum < bestSum) {
+      bestSum = sum;
+      bestStart = s;
+    }
+  }
+  return [bestStart, bestStart + 1, bestStart + 2, bestStart + 3];
+}
 
+export default function App() {
+  const [view, setView] = React.useState<AppView>("studio3d");
+  const [caseId, setCaseId] = React.useState<CaseId>("winwin");
+  const [theme, setTheme] = React.useState<"light" | "dark">("light");
+
+  // Precision slide-over drawer (closed by default so 3D architectural stage breathes edge-to-edge!)
+  const [drawerOpen, setDrawerOpen] = React.useState<boolean>(false);
+  const [inspectorTab, setInspectorTab] = React.useState<InspectorTab>("rack");
+
+  // Simulation parameters
   const [mode, setMode] = React.useState<DataMode>("replay");
   const [model, setModel] = React.useState<ForecastModel>("cnn_lstm");
   const [riskMode, setRiskMode] = React.useState<RiskMode>("p50");
+  const [alpha, setAlpha] = React.useState<number>(0.7);
+  const [duration, setDuration] = React.useState<number>(6);
+  const [deadline, setDeadline] = React.useState<number>(48);
+  const [powerKw, setPowerKw] = React.useState<number>(120.0);
+  const [policy, setPolicy] = React.useState<SchedulingPolicy>("pause_resume");
   const [originIndex, setOriginIndex] = React.useState<number>(3261);
   const [maxReplayIndex, setMaxReplayIndex] = React.useState<number>(3837);
+  const [capEnabled, setCapEnabled] = React.useState<boolean>(true);
 
+  // Interactive floor & timeline state
+  const [activeHour, setActiveHour] = React.useState<number>(0);
+  const [isPlaying, setIsPlaying] = React.useState<boolean>(false);
+  const [selectedRackId, setSelectedRackId] = React.useState<string>("B-01");
+  const [exportTab, setExportTab] = React.useState<"slurm" | "k8s">("slurm");
+
+  // API state
   const [data, setData] = React.useState<ScheduleResponse | null>(null);
+  const [manifests, setManifests] = React.useState<ExportManifestResponse | null>(null);
   const [metrics, setMetrics] = React.useState<Record<string, any> | null>(null);
+  const [advanced, setAdvanced] = React.useState<Record<string, any> | null>(null);
   const [loading, setLoading] = React.useState<boolean>(true);
   const [error, setError] = React.useState<string | null>(null);
-
-  const [cursorHour, setCursorHour] = React.useState<number | null>(null);
-  const [isPlaying, setIsPlaying] = React.useState<boolean>(false);
-  const [cmdOpen, setCmdOpen] = React.useState<boolean>(false);
-  const [drawerOpen, setDrawerOpen] = React.useState<boolean>(false);
-  const [theme, setTheme] = React.useState<"dark" | "light">("dark");
-
-  const selectedJob = jobs.find((j) => j.id === selectedJobId) ?? jobs[0];
 
   React.useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
@@ -105,855 +186,1064 @@ export default function App() {
       })
       .catch(() => {});
     fetchMetricsSummary().then(setMetrics).catch(() => {});
+    fetchAdvancedMetrics().then(setAdvanced).catch(() => {});
   }, []);
 
+  // Playback across 48h timeline
   React.useEffect(() => {
     if (!isPlaying) return;
-    const timer = window.setInterval(() => {
-      setCursorHour((prev) => {
-        const next = prev === null ? 0 : prev + 1;
-        if (next >= 72) {
-          setIsPlaying(false);
-          return 0;
-        }
-        return next;
-      });
-    }, 180);
-    return () => window.clearInterval(timer);
+    const id = window.setInterval(() => {
+      setActiveHour((h) => (h >= 47 ? 0 : h + 1));
+    }, 650);
+    return () => window.clearInterval(id);
   }, [isPlaying]);
 
-  const fetchSchedule = React.useCallback(
-    async (signal?: AbortSignal) => {
-      setLoading(true);
-      setError(null);
-      try {
-        const res = await optimizeSchedule(
-          {
-            duration_hours: selectedJob.durationHours,
-            deadline_hours: Math.max(selectedJob.deadlineHours, selectedJob.durationHours),
-            power_kw: selectedJob.powerKw,
-            policy: selectedJob.policy,
-            risk_mode: riskMode,
-            min_block_hours: Math.min(2, selectedJob.durationHours),
-            pause_overhead_pct: 0.02,
-            model,
-            mode,
-            origin_index: mode === "replay" ? originIndex : null,
-          },
-          signal
-        );
-        setData(res);
-      } catch (err) {
-        if ((err as Error).name === "AbortError") return;
-        setError(err instanceof Error ? err.message : "API bağlantısı kurulamadı");
-      } finally {
-        setLoading(false);
-      }
-    },
-    [
-      selectedJob.durationHours,
-      selectedJob.deadlineHours,
-      selectedJob.powerKw,
-      selectedJob.policy,
-      riskMode,
-      model,
-      mode,
-      originIndex,
-    ]
-  );
+  const selectCase = (id: CaseId) => {
+    const preset = CASES.find((c) => c.id === id);
+    if (!preset) return;
+    setCaseId(id);
+    setAlpha(preset.alpha);
+    setDuration(preset.duration);
+    setDeadline(preset.deadline);
+    setPowerKw(preset.powerKw);
+    setPolicy(preset.policy);
+    if (id === "rebound") {
+      setCapEnabled(false);
+    } else {
+      setCapEnabled(true);
+    }
+    if (id === "custom") {
+      setInspectorTab("export");
+      setDrawerOpen(true);
+    }
+    toast.info(preset.title, { description: preset.summary });
+  };
+
+  const handleSelectRack = (id: string) => {
+    setSelectedRackId(id);
+    setInspectorTab("rack");
+    setDrawerOpen(true);
+  };
 
   React.useEffect(() => {
     const controller = new AbortController();
-    const timer = window.setTimeout(() => {
-      fetchSchedule(controller.signal);
-    }, 100);
-    return () => {
-      window.clearTimeout(timer);
-      controller.abort();
+    setLoading(true);
+    setError(null);
+
+    const payload = {
+      duration_hours: duration,
+      deadline_hours: Math.max(deadline, duration),
+      power_kw: powerKw,
+      policy,
+      risk_mode: riskMode,
+      carbon_weight: alpha,
+      min_block_hours: 2,
+      pause_overhead_pct: 0.02,
+      model,
+      mode,
+      origin_index: mode === "replay" ? originIndex : null,
     };
-  }, [fetchSchedule]);
 
-  const updateSelectedJob = (patch: Partial<QueuedJob>) => {
-    setJobs((prev) => prev.map((j) => (j.id === selectedJob.id ? { ...j, ...patch } : j)));
-  };
+    Promise.all([
+      optimizeSchedule(payload, controller.signal),
+      exportScheduleManifests(
+        {
+          ...payload,
+          job_name: powerKw >= 100 ? "ankara-nvl72-llm-train" : "ankara-8xgpu-finetune",
+          command: "torchrun --nproc_per_node=8 train.py --bf16",
+          gpus: powerKw >= 100 ? 72 : 8,
+        },
+        controller.signal
+      ),
+    ])
+      .then(([optRes, expRes]) => {
+        setData(optRes);
+        setManifests(expRes);
+        setActiveHour((prev) =>
+          prev === 0 && optRes.schedule.active_hours.length > 0 ? optRes.schedule.active_hours[0] : prev
+        );
+        setLoading(false);
+      })
+      .catch((err) => {
+        if (err.name === "AbortError") return;
+        setError(err.message ?? "API bağlantı hatası");
+        setLoading(false);
+      });
 
-  const addJob = (job: QueuedJob) => {
-    setJobs((prev) => [job, ...prev]);
-    setSelectedJobId(job.id);
-    toast.success(`"${job.name}" iş kuyruğuna eklendi`);
-  };
+    return () => controller.abort();
+  }, [duration, deadline, powerKw, policy, riskMode, alpha, model, mode, originIndex]);
 
-  const deleteJob = (id: string) => {
-    setJobs((prev) => {
-      const next = prev.filter((j) => j.id !== id);
-      if (id === selectedJobId && next.length > 0) setSelectedJobId(next[0].id);
-      return next;
-    });
-    toast.info("İş kuyruktan kaldırıldı");
-  };
+  const fc = data?.forecast;
+  const p50 = fc?.p50 ?? Array(48).fill(434);
+  const p10 = fc?.p10 ?? p50.map((v) => v - 22);
+  const p90 = fc?.p90 ?? p50.map((v) => v + 22);
+  const ptfTry = fc?.ptf_actual_try_mwh ?? fc?.ptf_forecast_try_mwh ?? Array(48).fill(2600);
+  const timestamps = fc?.timestamps ?? [];
 
-  const handleExportCsv = () => {
-    if (!data) return;
-    const rows = [
-      ["job_name", "hour_offset", "timestamp_utc3", "p10_gco2_kwh", "p50_gco2_kwh", "p90_gco2_kwh", "actual_gco2_kwh"],
-      ...data.schedule.active_hours.map((h) => [
-        selectedJob.name,
-        h,
-        data.forecast.timestamps[h],
-        data.forecast.p10[h],
-        data.forecast.p50[h],
-        data.forecast.p90[h],
-        data.forecast.actual ? data.forecast.actual[h] : "",
-      ]),
+  const podBHours = data?.schedule.active_hours ?? [10, 11, 12, 13, 14, 15];
+  const podCHours = React.useMemo(() => computeBatchHours(p50, ptfTry, alpha), [p50, ptfTry, alpha]);
+
+  const curIdx = Math.min(activeHour, Math.max(0, p50.length - 1));
+  const curCi = p50[curIdx] ?? 434;
+  const curPtf = ptfTry[curIdx] ?? 2600;
+  const snap = fc?.grid_snapshot;
+
+  const ciDelta = (snap?.carbon_intensity ?? 434) - curCi;
+  const renPct = Math.min(78, Math.max(15, (snap?.renewable_share_pct ?? 40) + ciDelta * 0.14));
+  const fossilPct = Math.max(10, 100 - renPct);
+  const curHourOfDay = timestamps[curIdx] ? new Date(timestamps[curIdx]).getHours() : curIdx % 24;
+  const solarFactor = Math.max(0, Math.sin(((curHourOfDay - 6) / 13) * Math.PI));
+  const solarPct = Math.min(renPct * 0.45, Math.max(0, solarFactor * 22));
+  const windPct = Math.max(4, (renPct - solarPct) * 0.45);
+  const hydroPct = Math.max(4, renPct - solarPct - windPct);
+
+  const podBFirst = podBHours[0] ?? 0;
+  const podBLast = podBHours[podBHours.length - 1] ?? 0;
+  const podBSet = new Set(podBHours);
+  const podCSet = new Set(podCHours);
+
+  const isReboundSpikeNow = caseId === "rebound" && !capEnabled && podBSet.has(curIdx);
+
+  const racks: SimulatedRack[] = React.useMemo(() => {
+    const podBStateFor = (rackOffset: number): RackState => {
+      if (caseId === "rebound" && !capEnabled) {
+        return podBSet.has(curIdx) ? "overload" : "standby";
+      }
+      if (caseId === "rebound" && capEnabled) {
+        const shiftedSet = new Set(podBHours.map((h) => Math.min(47, h + rackOffset * 2)));
+        return shiftedSet.has(curIdx) ? "active" : "standby";
+      }
+      if (podBSet.has(curIdx)) return "active";
+      if (curIdx > podBFirst && curIdx < podBLast) return "checkpoint";
+      return "standby";
+    };
+
+    const podCState: RackState =
+      caseId === "rebound" && !capEnabled && podBSet.has(curIdx)
+        ? "overload"
+        : podCSet.has(curIdx)
+          ? "active"
+          : "standby";
+
+    const buildB = (id: string, offset: number, jobLabel: string): SimulatedRack => {
+      const st = podBStateFor(offset);
+      return {
+        id,
+        pod: "B",
+        podName: "Pod B · AI Eğitim",
+        model: "NVIDIA NVL72 (Liquid)",
+        roleLabel: "48s Esnek Eğitim",
+        maxKw: Math.round(powerKw),
+        currentKw: st === "active" || st === "overload" ? Math.round(powerKw) : st === "checkpoint" ? 16 : 10,
+        state: st,
+        trays: 18,
+        gpus: 72,
+        flexibility: policy === "pause_resume" ? "48s · Pause & Resume" : "48s · Flexible Start",
+        workloadName: jobLabel,
+        activeHours: podBHours,
+        inletTempC: 45,
+        outletTempC: st === "active" || st === "overload" ? 65 : 49,
+      };
+    };
+
+    return [
+      {
+        id: "A-01",
+        pod: "A",
+        podName: "Pod A · Inference",
+        model: "8×H100 HGX Inference",
+        roleLabel: "Anlık Servis (Sabit)",
+        maxKw: 80,
+        currentKw: 74,
+        state: "active",
+        trays: 10,
+        gpus: 32,
+        flexibility: "0s (Dokunulmaz · SLA)",
+        workloadName: "Canlı LLM API / Chatbot",
+        activeHours: Array.from({ length: 48 }, (_, i) => i),
+        inletTempC: 44,
+        outletTempC: 61,
+      },
+      {
+        id: "A-02",
+        pod: "A",
+        podName: "Pod A · Inference",
+        model: "8×H100 HGX Inference",
+        roleLabel: "Anlık Servis (Sabit)",
+        maxKw: 80,
+        currentKw: 72,
+        state: "active",
+        trays: 10,
+        gpus: 32,
+        flexibility: "0s (Dokunulmaz · SLA)",
+        workloadName: "Gerçek Zamanlı Arama & RAG",
+        activeHours: Array.from({ length: 48 }, (_, i) => i),
+        inletTempC: 44,
+        outletTempC: 60,
+      },
+      {
+        id: "A-03",
+        pod: "A",
+        podName: "Pod A · Inference",
+        model: "8×H100 HGX Inference",
+        roleLabel: "Anlık Servis (Sabit)",
+        maxKw: 80,
+        currentKw: 68,
+        state: "active",
+        trays: 10,
+        gpus: 32,
+        flexibility: "0s (Dokunulmaz · SLA)",
+        workloadName: "Kurumsal Vision Inference",
+        activeHours: Array.from({ length: 48 }, (_, i) => i),
+        inletTempC: 44,
+        outletTempC: 59,
+      },
+      buildB("B-01", 0, "LLM-70B Fine-Tuning"),
+      buildB("B-02", 1, "Multimodal Pretrain Run"),
+      buildB("B-03", 2, "RLHF & Eval Sweep"),
+      {
+        id: "C-01",
+        pod: "C",
+        podName: "Pod C · Batch & ETL",
+        model: "4×A100 Batch Node",
+        roleLabel: "24s Esnek Batch",
+        maxKw: 60,
+        currentKw: podCState === "active" || podCState === "overload" ? 58 : 8,
+        state: podCState,
+        trays: 12,
+        gpus: 16,
+        flexibility: "24s · Flexible Start",
+        workloadName: "Günlük Vektör İndeksleme",
+        activeHours: podCHours,
+        inletTempC: 45,
+        outletTempC: podCState === "active" ? 62 : 48,
+      },
+      {
+        id: "C-02",
+        pod: "C",
+        podName: "Pod C · Batch & ETL",
+        model: "4×A100 Batch Node",
+        roleLabel: "24s Esnek Batch",
+        maxKw: 60,
+        currentKw: podCState === "active" || podCState === "overload" ? 56 : 8,
+        state: podCState,
+        trays: 12,
+        gpus: 16,
+        flexibility: "24s · Flexible Start",
+        workloadName: "Gece Veri Ambarı ETL",
+        activeHours: podCHours,
+        inletTempC: 45,
+        outletTempC: podCState === "active" ? 61 : 48,
+      },
     ];
-    const blob = new Blob([rows.map((r) => r.join(",")).join("\n")], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `volt_ankara_${selectedJob.id}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-    toast.success("Çalışma planı CSV indirildi");
+  }, [caseId, capEnabled, curIdx, podBHours, podCHours, powerKw, policy]);
+
+  const selectedRack = racks.find((r) => r.id === selectedRackId) ?? racks[3];
+  const totalMaxKw = racks.reduce((s, r) => s + r.maxKw, 0);
+  const totalCurKw = racks.reduce((s, r) => s + r.currentKw, 0);
+  const transformerLoadPct = isReboundSpikeNow
+    ? 98
+    : caseId === "rebound" && capEnabled
+      ? Math.min(62, (totalCurKw / totalMaxKw) * 100)
+      : (totalCurKw / totalMaxKw) * 100;
+
+  const diurnalTempOffset = Math.sin(((curHourOfDay - 9) / 24) * Math.PI * 2) * 4.5;
+  const effectiveAmbient = Math.round(((snap?.ankara_temp_c ?? 16) + diurnalTempOffset) * 10) / 10;
+  const dynamicPue = Math.round((1.17 + Math.max(0, effectiveAmbient - 12) * 0.0042) * 100) / 100;
+  const totalFacilityKw = Math.round(totalCurKw * dynamicPue);
+
+  const co2SavedPct = data?.emissions_predicted.savings_pct ?? 0;
+  const costSavedPct = data?.cost_estimated?.savings_pct ?? 0;
+  const savedKg = data?.emissions_predicted.saved_kgco2 ?? 0;
+  const savedTry = data?.cost_estimated?.saved_try ?? 0;
+
+  const narrator = React.useMemo<{ text: string; tone: "clean" | "warn" | "danger" | "neutral" }>(() => {
+    const timeLbl = timestamps[curIdx] ? formatTrTime(timestamps[curIdx]).slice(-5) : `T+${curIdx}s`;
+    const isPodBRunning = podBSet.has(curIdx);
+    const isPodBPaused = !isPodBRunning && curIdx > podBFirst && curIdx < podBLast;
+
+    if (caseId === "rebound" && !capEnabled && isPodBRunning) {
+      return {
+        tone: "danger",
+        text: `REBOUND ŞOKU (${timeLbl}): Kapasite sınırı kapalı, 24 esnek AI işi aynı temiz saate yığıldı — trafo %98 kırmızı pikte!`,
+      };
+    }
+    if (caseId === "rebound" && capEnabled) {
+      return {
+        tone: "clean",
+        text: `ŞEBEKE KORUMASI AKTİF (${timeLbl}): ClusterCapacityCap (Cap=8) kabinleri saatlere yaydı; trafo %${Math.round(transformerLoadPct)} güvenli bantta.`,
+      };
+    }
+    if (caseId === "carbon_trap" && isPodBRunning && curPtf >= 2850) {
+      return {
+        tone: "warn",
+        text: `FİYAT TUZAĞI (${timeLbl}): Sadece Karbon (α=1.00) bu saatte karbon düşük (${Math.round(curCi)} g) diye çalışıyor ama EPİAŞ PTF ${Math.round(curPtf).toLocaleString("tr-TR")} TL pikinde!`,
+      };
+    }
+    if (isPodBPaused) {
+      return {
+        tone: "warn",
+        text: `CHECKPOINT DURAKLATMA (${timeLbl}): PTF ${Math.round(curPtf).toLocaleString("tr-TR")} TL/MWh yükseldi. Pod B (NVL72) duraklatıldı; Pod A canlı servisi kesintisiz sürüyor.`,
+      };
+    }
+    if (isPodBRunning) {
+      return {
+        tone: "clean",
+        text: `OPTİMAL PENCERE (${timeLbl}): Karbon ${Math.round(curCi)} g · PTF ${Math.round(curPtf).toLocaleString("tr-TR")} TL · Yenilenebilir %${renPct.toFixed(0)}. Pod B (NVL72) tam kapasite devrede.`,
+      };
+    }
+    return {
+      tone: "neutral",
+      text: `BEKLEME (${timeLbl}): Pod A canlı servisleri aktif; Pod B eğitim kabinleri en uygun saat (T+${data?.schedule.wait_hours ?? 0}s) için beklemede.`,
+    };
+  }, [caseId, capEnabled, curIdx, curCi, curPtf, renPct, podBSet, podBFirst, podBLast, timestamps, transformerLoadPct, data]);
+
+  const copyManifest = (text: string, label: string) => {
+    navigator.clipboard.writeText(text);
+    toast.success(`${label} panoya kopyalandı`);
   };
 
-  const handleExportJson = () => {
-    if (!data) return;
-    const blob = new Blob(
-      [
-        JSON.stringify(
-          {
-            datacenter: "TR-ANK-01",
-            job: selectedJob,
-            origin_time: data.origin_time,
-            source: data.source,
-            model: data.model,
-            risk_mode: data.risk_mode,
-            schedule: data.schedule,
-            emissions_predicted: data.emissions_predicted,
-            emissions_actual: data.emissions_actual,
-          },
-          null,
-          2
-        ),
-      ],
-      { type: "application/json" }
-    );
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `volt_ankara_report_${selectedJob.id}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-    toast.success("Emisyon raporu JSON indirildi");
-  };
-
-  const handleCopyCurl = () => {
-    const cmd = `curl -s "http://127.0.0.1:8088/emissions/forecasts/current?location=TR&model=${model}&mode=${mode}"`;
-    navigator.clipboard.writeText(cmd);
-    toast.success("GSF Carbon Aware SDK uyumlu cURL kopyalandı");
-  };
-
-  const primaryStats = data?.emissions_actual ?? data?.emissions_predicted;
-  const activeHours = data?.schedule.active_hours ?? [];
-  const immHours = Array.from({ length: selectedJob.durationHours }, (_, i) => i);
-  const refCurve = data?.forecast.actual ?? data?.forecast.p50 ?? [];
-  const avgOf = (arr: number[], idxs: number[]) =>
-    arr.length ? idxs.reduce((s, h) => s + (arr[h] ?? 0), 0) / Math.max(idxs.length, 1) : 434;
-
-  const immediateCi = avgOf(refCurve, immHours);
-  const scheduledCi = avgOf(refCurve, activeHours);
-  const p10Kg = data
-    ? (activeHours.reduce((s, h) => s + data.forecast.p10[h], 0) * selectedJob.powerKw) / 1000
-    : 0;
-  const p90Kg = data
-    ? (activeHours.reduce((s, h) => s + data.forecast.p90[h], 0) * selectedJob.powerKw) / 1000
-    : 0;
-
-  // Live synced Ankara GPU Cluster telemetry (right-top card)
-  const snap = data?.forecast.grid_snapshot;
-  const curIdx = cursorHour ?? 0;
-  const isGpuActive = activeHours.includes(curIdx);
-  const liveCi =
-    data
-      ? cursorHour !== null
-        ? data.forecast.p50[curIdx]
-        : (snap?.carbon_intensity ?? data.forecast.p50[0])
-      : 434;
-  const ciColor = liveCi < 390 ? "var(--accent)" : liveCi < 450 ? "var(--solar)" : "var(--warn)";
-  const ciLabel = liveCi < 390 ? "TEMİZ ŞEBEKE" : liveCi < 450 ? "DENGELİ" : "FOSİL PİK";
-  const ringR = 30;
-  const ringC = 2 * Math.PI * ringR;
-  const ringDash = ringC * (1 - Math.max(0.08, Math.min(1, (liveCi - 180) / 420)));
-
-  const m1 = metrics?.m1_validation?.overall;
-  const hfStress = metrics?.phase4_dl_and_stress_test?.historical_forecast_stress_test;
-  const shap24 = metrics?.shap_top_features?.h24_top10 ?? [];
-  const shap72 = metrics?.shap_top_features?.h72_top10 ?? [];
-  const simHf = metrics?.phase5_scheduler_simulation?.historical_forecast_simulation;
-
-  const immKg = primaryStats?.immediate_kgco2 ?? 1;
-  const schKg = primaryStats?.scheduled_kgco2 ?? 1;
-  const barRatio = Math.max(12, Math.min(100, (schKg / Math.max(immKg, 0.01)) * 100));
-
-  return (
-    <div className="min-h-screen bg-[var(--bg)] text-[var(--ink)]">
-      <a
-        href="#main-content"
-        className="visually-hidden fixed left-3 top-3 z-50 rounded-md bg-[var(--ink)] px-3 py-2 text-xs font-medium text-[var(--bg)]"
+  // Shared Top Floating / Sticky Navigation Header
+  const topBar = (
+    <header
+      className={cn(
+        "z-30 w-full transition-colors",
+        view === "studio3d"
+          ? "absolute top-3 inset-x-0 px-4 pointer-events-none"
+          : "sticky top-0 border-b border-[var(--border)] bg-[var(--surface)]/95 backdrop-blur-md px-4 sm:px-6"
+      )}
+    >
+      <div
+        className={cn(
+          "mx-auto flex items-center justify-between gap-2 flex-wrap lg:flex-nowrap",
+          view === "studio3d" ? "max-w-[1560px]" : "max-w-[1440px] h-14"
+        )}
       >
-        Ana içeriğe geç
-      </a>
-
-      <Toaster position="bottom-right" richColors closeButton />
-
-      {/* Crisp Top Bar */}
-      <header className="sticky top-0 z-30 border-b border-[var(--border)] bg-[var(--surface)]/95 backdrop-blur-xs">
-        <div className="mx-auto flex h-13 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6">
-          <div className="flex items-center gap-2.5">
-            <span className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-[var(--accent-soft)] text-[var(--accent)]">
-              <Zap className="h-4 w-4" aria-hidden="true" />
-            </span>
-            <div className="leading-tight">
-              <h1 className="font-display text-sm font-bold tracking-tight text-[var(--ink)]">
-                VOLT // ANKARA
-              </h1>
-              <p className="hidden text-[10.5px] text-[var(--muted)] sm:block">
-                Türkiye Şebekesi Karbon Duyarlı AI Veri Merkezi
-              </p>
+        {/* Brand + 3-View Segmented Pill */}
+        <div
+          className={cn(
+            "pointer-events-auto flex items-center gap-2.5",
+            view === "studio3d" &&
+              "rounded-xl border border-[var(--border)] bg-[var(--surface)]/88 backdrop-blur-md px-2.5 py-1.5 shadow-sm"
+          )}
+        >
+          <div className="h-7 w-7 rounded-lg bg-[var(--ink)] text-[var(--surface)] flex items-center justify-center shrink-0">
+            <Server className="h-4 w-4" />
+          </div>
+          <div className="hidden xl:block pr-1">
+            <div className="font-display text-xs font-bold tracking-tight leading-none text-[var(--ink)]">
+              ANKARA AI DC <span className="text-[var(--muted)] font-normal">// TR</span>
+            </div>
+            <div className="text-[10px] text-[var(--muted)] leading-tight mt-0.5">
+              Karbon &amp; PTF Veri Merkezi
             </div>
           </div>
 
           <nav
-            aria-label="Ana görünümler"
-            className="inline-flex rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] p-0.5"
+            aria-label="Görünüm modu"
+            className="flex items-center rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] p-0.5"
           >
-            <button
-              type="button"
-              aria-current={view === "scheduler" ? "page" : undefined}
-              onClick={() => setView("scheduler")}
-              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1 text-xs font-medium transition-colors cursor-pointer ${
-                view === "scheduler"
-                  ? "bg-[var(--surface)] text-[var(--ink)] shadow-xs"
-                  : "text-[var(--muted)] hover:text-[var(--ink)]"
-              }`}
-            >
-              <Activity className="h-3.5 w-3.5 text-[var(--accent)]" aria-hidden="true" />
-              Kokpit &amp; Zamanlayıcı
-            </button>
-            <button
-              type="button"
-              aria-current={view === "results" ? "page" : undefined}
-              onClick={() => setView("results")}
-              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1 text-xs font-medium transition-colors cursor-pointer ${
-                view === "results"
-                  ? "bg-[var(--surface)] text-[var(--ink)] shadow-xs"
-                  : "text-[var(--muted)] hover:text-[var(--ink)]"
-              }`}
-            >
-              <BarChart3 className="h-3.5 w-3.5" aria-hidden="true" />
-              Detaylı Sonuçlar (M1–M4)
-            </button>
+            {(
+              [
+                { id: "studio3d", label: "3D Stüdyo", icon: Box },
+                { id: "blueprint2d", label: "2D Kesit", icon: Layers },
+                { id: "evidence", label: "Kanıtlar", icon: BarChart3 },
+              ] as const
+            ).map((item) => {
+              const Icon = item.icon;
+              const active = view === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setView(item.id)}
+                  aria-pressed={active}
+                  className={cn(
+                    "relative px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap",
+                    active ? "text-[var(--ink)]" : "text-[var(--muted)] hover:text-[var(--ink)]"
+                  )}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="navViewPill"
+                      transition={{ type: "spring", stiffness: 450, damping: 34 }}
+                      className="absolute inset-0 rounded-md bg-[var(--surface)] shadow-xs"
+                    />
+                  )}
+                  <Icon className="relative z-10 h-3.5 w-3.5" />
+                  <span className="relative z-10">{item.label}</span>
+                </button>
+              );
+            })}
           </nav>
-
-          <div className="flex items-center gap-1.5">
-            <div
-              role="group"
-              aria-label="Veri kaynağı"
-              className="hidden rounded-md border border-[var(--border)] bg-[var(--surface-subtle)] p-0.5 md:inline-flex"
-            >
-              <button
-                type="button"
-                aria-pressed={mode === "live"}
-                onClick={() => {
-                  setIsPlaying(false);
-                  setCursorHour(null);
-                  setMode("live");
-                  toast.info("Canlı EPİAŞ + Open-Meteo verisi çekiliyor");
-                }}
-                className={`inline-flex items-center gap-1 rounded px-2 py-1 text-xs font-medium transition-colors cursor-pointer ${
-                  mode === "live"
-                    ? "bg-[var(--surface)] text-[var(--ink)] shadow-xs"
-                    : "text-[var(--muted)] hover:text-[var(--ink)]"
-                }`}
-              >
-                <Radio className="h-3 w-3 text-[var(--accent)]" aria-hidden="true" />
-                Canlı
-              </button>
-              <button
-                type="button"
-                aria-pressed={mode === "replay"}
-                onClick={() => {
-                  setIsPlaying(false);
-                  setCursorHour(null);
-                  setMode("replay");
-                }}
-                className={`rounded px-2 py-1 text-xs font-medium transition-colors cursor-pointer ${
-                  mode === "replay"
-                    ? "bg-[var(--surface)] text-[var(--ink)] shadow-xs"
-                    : "text-[var(--muted)] hover:text-[var(--ink)]"
-                }`}
-              >
-                2025 Replay
-              </button>
-            </div>
-
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setCmdOpen(true)}
-              aria-label="Hızlı komut menüsünü aç"
-              className="hidden h-8 sm:inline-flex"
-            >
-              <Search className="h-3.5 w-3.5 text-[var(--muted)]" aria-hidden="true" />
-              <kbd className="font-mono-num text-[10px] text-[var(--muted)]">Ctrl K</kbd>
-            </Button>
-
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-8 w-8"
-              aria-label={theme === "dark" ? "Açık temaya geç" : "Koyu temaya geç"}
-              onClick={() => setTheme((t) => (t === "dark" ? "light" : "dark"))}
-            >
-              {theme === "dark" ? <Sun className="h-4 w-4" aria-hidden="true" /> : <Moon className="h-4 w-4" aria-hidden="true" />}
-            </Button>
-          </div>
         </div>
-      </header>
 
-      <main id="main-content" tabIndex={-1} className="mx-auto max-w-7xl space-y-4 px-4 py-4 sm:px-6">
-        {error && (
-          <div role="alert" className="flex items-center justify-between rounded-lg border border-[var(--warn)] bg-[var(--surface)] p-3 text-sm">
-            <span className="text-[var(--warn)]">{error}</span>
-            <Button size="sm" onClick={() => fetchSchedule()}>
-              <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-              Tekrar Dene
-            </Button>
+        {/* Center Floating Case Switcher Dock (visible in 3D & 2D simulator views) */}
+        {view !== "evidence" && (
+          <div className="pointer-events-auto hidden lg:flex items-center rounded-xl border border-[var(--border)] bg-[var(--surface)]/88 backdrop-blur-md p-1 shadow-sm gap-0.5">
+            {CASES.map((c) => {
+              const active = c.id === caseId;
+              const Icon =
+                c.id === "winwin"
+                  ? Scale
+                  : c.id === "carbon_trap"
+                    ? AlertTriangle
+                    : c.id === "rebound"
+                      ? ShieldAlert
+                      : Sliders;
+              return (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() => selectCase(c.id)}
+                  aria-pressed={active}
+                  className={cn(
+                    "relative px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap",
+                    active ? "text-[var(--surface)]" : "text-[var(--ink)] hover:bg-[var(--surface-subtle)]"
+                  )}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="caseActivePill"
+                      transition={{ type: "spring", stiffness: 450, damping: 34 }}
+                      className="absolute inset-0 rounded-lg bg-[var(--ink)]"
+                    />
+                  )}
+                  <Icon className="relative z-10 h-3.5 w-3.5" />
+                  <span className="relative z-10 font-mono-num text-[10px] opacity-75">{c.code}</span>
+                  <span className="relative z-10">{c.shortTitle}</span>
+                </button>
+              );
+            })}
           </div>
         )}
 
-        <AnimatePresence mode="wait">
-          {/* ==================== VIEW 1: UNIFIED ABOVE-THE-FOLD COCKPIT ==================== */}
-          {view === "scheduler" && (
-            <motion.div
-              key="view-scheduler"
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -6 }}
-              transition={{ duration: 0.2 }}
-              className="space-y-4"
+        {/* Right Telemetry + Mode/Theme Controls */}
+        <div
+          className={cn(
+            "pointer-events-auto flex items-center gap-1.5",
+            view === "studio3d" &&
+              "rounded-xl border border-[var(--border)] bg-[var(--surface)]/88 backdrop-blur-md px-2.5 py-1.5 shadow-sm"
+          )}
+        >
+          {view !== "evidence" && (
+            <div className="hidden 2xl:flex items-center gap-2 pr-2 mr-1 border-r border-[var(--border)] font-mono-num text-[11px]">
+              <span className="inline-flex items-center gap-1 text-[var(--ink)] font-semibold">
+                <Zap className="h-3 w-3 text-[var(--accent)]" />
+                {totalFacilityKw} kW
+              </span>
+              <span className="text-[var(--muted)]">PUE {dynamicPue.toFixed(2)}</span>
+              <span className="text-[var(--accent)] font-semibold">{Math.round(curCi)} g</span>
+              <span className="text-[var(--solar)] font-semibold">
+                {Math.round(curPtf).toLocaleString("tr-TR")} TL
+              </span>
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setMode((m) => (m === "replay" ? "live" : "replay"))}
+            className="inline-flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2 py-1 text-[11px] font-medium text-[var(--ink)] hover:bg-[var(--surface-subtle)] cursor-pointer"
+          >
+            <Radio className={cn("h-3 w-3", mode === "live" ? "text-[var(--accent)]" : "text-[var(--muted)]")} />
+            <span className="hidden sm:inline">{mode === "live" ? "Canlı" : "Replay"}</span>
+          </button>
+
+          {mode === "replay" && (
+            <button
+              type="button"
+              onClick={() => setOriginIndex(Math.floor(Math.random() * maxReplayIndex))}
+              title="2025 test setinden farklı bir gün seç"
+              className="inline-flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2 py-1 text-[11px] font-medium text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--surface-subtle)] cursor-pointer"
             >
-              {/* Compact Executive Decision Strip with Visual Before/After Bar */}
-              <section
-                aria-label="Anlık karbon optimizasyon kararı"
-                className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3.5 sm:px-5"
-              >
-                <div className="grid grid-cols-1 items-center gap-4 lg:grid-cols-[1.4fr_1fr]">
-                  <div className="space-y-2">
-                    <h2 className="font-display text-lg font-bold leading-snug tracking-tight text-[var(--ink)] sm:text-xl">
-                      {data && data.schedule.wait_hours > 0 ? (
-                        <>
-                          <span className="text-[var(--accent)]">{selectedJob.name}</span> işini{" "}
-                          <span className="underline decoration-[var(--accent)] decoration-2 underline-offset-4">
-                            {data.schedule.wait_hours} saat ertele
-                          </span>{" "}
-                          ({formatTrTime(data.schedule.active_timestamps[0])}) →{" "}
-                          <span className="text-[var(--accent)]">
-                            %{(primaryStats?.savings_pct ?? 0).toFixed(1)} daha az CO2
-                          </span>
-                        </>
-                      ) : (
-                        <>
-                          Şebeke şu an temiz —{" "}
-                          <span className="text-[var(--accent)]">{selectedJob.name}</span> hemen başlatılabilir
-                        </>
-                      )}
-                    </h2>
+              <RefreshCw className="h-3 w-3" />
+            </button>
+          )}
 
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Button
-                        variant="accent"
-                        size="sm"
-                        className="h-8"
-                        onClick={() => {
-                          if (!isPlaying && (cursorHour === null || cursorHour >= 71)) setCursorHour(0);
-                          setIsPlaying((p) => !p);
-                        }}
+          <button
+            type="button"
+            onClick={() => setTheme((t) => (t === "light" ? "dark" : "light"))}
+            aria-label="Tema değiştir"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--surface-subtle)] cursor-pointer"
+          >
+            {theme === "light" ? <Moon className="h-3.5 w-3.5" /> : <Sun className="h-3.5 w-3.5" />}
+          </button>
+
+          {view === "studio3d" && (
+            <button
+              type="button"
+              onClick={() => setDrawerOpen((o) => !o)}
+              aria-label="Detay panelini aç veya kapat"
+              className={cn(
+                "inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer",
+                drawerOpen
+                  ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--surface)]"
+                  : "border-[var(--border)] bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--surface-subtle)]"
+              )}
+            >
+              {drawerOpen ? <PanelRightClose className="h-3.5 w-3.5" /> : <PanelRightOpen className="h-3.5 w-3.5" />}
+              <span className="hidden sm:inline">42U &amp; Export</span>
+            </button>
+          )}
+        </div>
+      </div>
+    </header>
+  );
+
+  // Reusable Custom Settings + Slurm/K8s Exporter panel
+  const exportPanel = (
+    <div className="space-y-3">
+      <div className="grid grid-cols-2 gap-2.5">
+        <div className="col-span-2">
+          <label className="text-[11px] font-medium text-[var(--muted)] flex justify-between">
+            <span>Karbon / Maliyet Dengesi (α)</span>
+            <strong className="font-mono-num text-[var(--ink)]">{alpha.toFixed(2)}</strong>
+          </label>
+          <input
+            type="range"
+            min={0}
+            max={1}
+            step={0.1}
+            value={alpha}
+            onChange={(e) => {
+              setCaseId("custom");
+              setAlpha(Number(e.target.value));
+            }}
+            className="w-full mt-1 accent-[var(--accent)] cursor-pointer"
+          />
+          <div className="flex justify-between text-[10px] font-mono-num text-[var(--muted)]">
+            <span>0.0 Fatura</span>
+            <span>0.7 Kazan-Kazan</span>
+            <span>1.0 Karbon</span>
+          </div>
+        </div>
+
+        <div>
+          <span className="text-[10px] text-[var(--muted)] block mb-1">Kabin Donanımı</span>
+          <div className="grid grid-cols-2 gap-1">
+            <button
+              type="button"
+              onClick={() => setPowerKw(7.8)}
+              className={cn(
+                "rounded border py-1 text-[10px] font-mono-num cursor-pointer",
+                powerKw < 50 ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--surface)]" : "border-[var(--border)]"
+              )}
+            >
+              8×H100
+            </button>
+            <button
+              type="button"
+              onClick={() => setPowerKw(120)}
+              className={cn(
+                "rounded border py-1 text-[10px] font-mono-num cursor-pointer",
+                powerKw >= 50 ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--surface)]" : "border-[var(--border)]"
+              )}
+            >
+              NVL72
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <span className="text-[10px] text-[var(--muted)] block mb-1">Politika</span>
+          <div className="grid grid-cols-2 gap-1">
+            <button
+              type="button"
+              onClick={() => setPolicy("pause_resume")}
+              className={cn(
+                "rounded border py-1 text-[10px] cursor-pointer",
+                policy === "pause_resume" ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--surface)]" : "border-[var(--border)]"
+              )}
+            >
+              Pause/Res
+            </button>
+            <button
+              type="button"
+              onClick={() => setPolicy("flexible_start")}
+              className={cn(
+                "rounded border py-1 text-[10px] cursor-pointer",
+                policy === "flexible_start" ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--surface)]" : "border-[var(--border)]"
+              )}
+            >
+              Flexible
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <span className="text-[10px] text-[var(--muted)] block mb-1">Süre / Deadline</span>
+          <div className="flex gap-1">
+            <select
+              aria-label="İş süresi"
+              value={duration}
+              onChange={(e) => setDuration(Number(e.target.value))}
+              className="flex-1 rounded border border-[var(--border)] bg-[var(--surface-subtle)] px-1.5 py-1 text-[11px] font-mono-num"
+            >
+              {[2, 4, 6, 8, 12].map((d) => (
+                <option key={d} value={d}>
+                  {d}s
+                </option>
+              ))}
+            </select>
+            <select
+              aria-label="Deadline"
+              value={deadline}
+              onChange={(e) => setDeadline(Number(e.target.value))}
+              className="flex-1 rounded border border-[var(--border)] bg-[var(--surface-subtle)] px-1.5 py-1 text-[11px] font-mono-num"
+            >
+              {[12, 24, 48, 72].filter((dl) => dl >= duration).map((dl) => (
+                <option key={dl} value={dl}>
+                  {dl}s DL
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <span className="text-[10px] text-[var(--muted)] block mb-1">Model &amp; Risk</span>
+          <div className="grid grid-cols-2 gap-1">
+            <button
+              type="button"
+              onClick={() => setModel((m) => (m === "cnn_lstm" ? "tft" : "cnn_lstm"))}
+              className="rounded border border-[var(--border)] bg-[var(--surface-subtle)] py-1 text-[10px] font-mono-num cursor-pointer"
+            >
+              {model === "cnn_lstm" ? "CNN-LSTM" : "TFT"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setRiskMode((r) => (r === "p50" ? "p90" : "p50"))}
+              className="rounded border border-[var(--border)] bg-[var(--surface-subtle)] py-1 text-[10px] font-mono-num cursor-pointer"
+            >
+              {riskMode.toUpperCase()}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Slurm / K8s Ready-to-Paste Manifest */}
+      <div className="border-t border-[var(--border)] pt-3">
+        <div className="flex items-center justify-between gap-2 mb-2">
+          <div className="flex rounded-md border border-[var(--border)] bg-[var(--surface-subtle)] p-0.5 text-[10.5px]">
+            <button
+              type="button"
+              onClick={() => setExportTab("slurm")}
+              className={cn(
+                "px-2 py-0.5 rounded font-mono-num cursor-pointer",
+                exportTab === "slurm" ? "bg-[var(--surface)] text-[var(--ink)] font-semibold" : "text-[var(--muted)]"
+              )}
+            >
+              Slurm sbatch
+            </button>
+            <button
+              type="button"
+              onClick={() => setExportTab("k8s")}
+              className={cn(
+                "px-2 py-0.5 rounded font-mono-num cursor-pointer",
+                exportTab === "k8s" ? "bg-[var(--surface)] text-[var(--ink)] font-semibold" : "text-[var(--muted)]"
+              )}
+            >
+              K8s CronJob
+            </button>
+          </div>
+
+          {manifests && (
+            <button
+              type="button"
+              onClick={() =>
+                copyManifest(
+                  exportTab === "slurm" ? manifests.slurm.cli_command : manifests.kubernetes.yaml,
+                  exportTab === "slurm" ? "Slurm komutu" : "Kubernetes YAML"
+                )
+              }
+              className="inline-flex items-center gap-1 rounded-md border border-[var(--border)] bg-[var(--surface)] px-2 py-1 text-[11px] font-medium hover:bg-[var(--surface-subtle)] cursor-pointer"
+            >
+              <Copy className="h-3 w-3" /> Kopyala
+            </button>
+          )}
+        </div>
+        <pre className="rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] p-2.5 text-[10px] font-mono-num text-[var(--ink)] overflow-x-auto leading-relaxed max-h-56">
+          {loading && !manifests
+            ? "Plan hesaplanıyor..."
+            : exportTab === "slurm"
+              ? manifests?.slurm.script ?? "—"
+              : manifests?.kubernetes.yaml ?? "—"}
+        </pre>
+      </div>
+    </div>
+  );
+
+  // ===========================================================================
+  // VIEW 1: FULL-VIEWPORT CINEMATIC 3D ARCHITECTURAL STUDIO + FLOATING GLASS HUD
+  // ===========================================================================
+  if (view === "studio3d") {
+    return (
+      <div className="relative h-screen w-screen overflow-hidden bg-[var(--bg)] text-[var(--ink)]">
+        <Toaster position="bottom-left" offset={148} richColors />
+        {topBar}
+
+        {error && (
+          <div className="absolute top-16 left-1/2 -translate-x-1/2 z-40 rounded-lg border border-[var(--warn)] bg-[var(--surface)]/95 px-4 py-2 text-xs text-[var(--warn)] shadow-md">
+            API Hatası: {error}
+          </div>
+        )}
+
+        {/* EDGE-TO-EDGE FULL-SCREEN 3D ARCHITECTURAL DATA CENTER */}
+        <DataCenter3DScene
+          racks={racks}
+          selectedRackId={selectedRack.id}
+          onSelectRack={handleSelectRack}
+          activeHour={curIdx}
+          timestamp={timestamps[curIdx] ?? null}
+          ciValue={curCi}
+          ptfTry={curPtf}
+          transformerLoadPct={transformerLoadPct}
+          ankaraTempC={snap?.ankara_temp_c ?? 16}
+          theme={theme}
+          onSwitchTo2D={() => setView("blueprint2d")}
+          className="h-full w-full"
+        />
+
+        {/* SLIDE-OVER RIGHT PRECISION INSPECTOR DRAWER (42U CAD · 48s Chart · Slurm/K8s) */}
+        <AnimatePresence>
+          {drawerOpen && (
+            <motion.aside
+              initial={{ x: 420, opacity: 0 }}
+              animate={{ x: 0, opacity: 1 }}
+              exit={{ x: 420, opacity: 0 }}
+              transition={{ type: "spring", stiffness: 340, damping: 32 }}
+              className="absolute top-[68px] right-4 bottom-[140px] w-[390px] max-w-[calc(100vw-32px)] z-30 rounded-2xl border border-[var(--border)] bg-[var(--surface)]/94 backdrop-blur-xl shadow-xl flex flex-col overflow-hidden"
+            >
+              {/* Drawer Tab Header */}
+              <div className="flex items-center justify-between gap-2 px-3 py-2.5 border-b border-[var(--border)] bg-[var(--surface-subtle)]/70">
+                <div className="flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--surface)] p-0.5 text-[11px]">
+                  {(
+                    [
+                      { id: "rack", label: `42U (${selectedRack.id})`, icon: Server },
+                      { id: "chart", label: "48s Eğri", icon: Activity },
+                      { id: "export", label: "Özel & Slurm", icon: Terminal },
+                    ] as const
+                  ).map((t) => {
+                    const Icon = t.icon;
+                    return (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => setInspectorTab(t.id)}
+                        className={cn(
+                          "px-2 py-1 rounded-md font-medium flex items-center gap-1 cursor-pointer transition-colors",
+                          inspectorTab === t.id
+                            ? "bg-[var(--ink)] text-[var(--surface)]"
+                            : "text-[var(--muted)] hover:text-[var(--ink)]"
+                        )}
                       >
-                        {isPlaying ? (
-                          <>
-                            <Pause className="h-3.5 w-3.5" aria-hidden="true" />
-                            Durdur
-                          </>
-                        ) : (
-                          <>
-                            <Play className="h-3.5 w-3.5" aria-hidden="true" />
-                            72 Saati Canlı İzle
-                          </>
-                        )}
-                      </Button>
-
-                      <Button variant="outline" size="sm" className="h-8" onClick={() => setView("results")}>
-                        Detaylı Sonuçlar (M1–M4)
-                        <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                      </Button>
-
-                      <span className="inline-flex items-center gap-1 font-mono-num text-[11px] text-[var(--accent)]">
-                        <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                        Deadline {data?.schedule.completion_hour ?? 0}s / {selectedJob.deadlineHours}s (%100)
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Visual Immediate vs Scheduled Emission Comparison Bar */}
-                  <div className="space-y-2 rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)]/65 px-3.5 py-2.5">
-                    <div className="flex items-baseline justify-between">
-                      <span className="text-[11px] font-medium text-[var(--muted)]">
-                        Hemen Başlat vs VOLT Planı
-                      </span>
-                      <span className="font-mono-num text-sm font-bold text-[var(--accent)]">
-                        <NumberFlow
-                          value={primaryStats ? -primaryStats.savings_pct : 0}
-                          format={{ minimumFractionDigits: 1, maximumFractionDigits: 1 }}
-                          suffix="%"
-                        />{" "}
-                        <span className="text-[11px] font-normal text-[var(--muted)]">
-                          (-<NumberFlow value={primaryStats?.saved_kgco2 ?? 0} format={{ minimumFractionDigits: 2, maximumFractionDigits: 2 }} suffix=" kg" />)
-                        </span>
-                      </span>
-                    </div>
-
-                    <div className="space-y-1.5 font-mono-num text-[11px]">
-                      <div className="flex items-center gap-2">
-                        <span className="w-12 text-[var(--muted)]">Hemen</span>
-                        <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-[var(--surface)]">
-                          <div className="h-full w-full rounded-full bg-[var(--baseline)]/55" />
-                        </div>
-                        <span className="w-14 text-right text-[var(--muted)]">
-                          {(primaryStats?.immediate_kgco2 ?? 0).toFixed(1)} kg
-                        </span>
-                      </div>
-
-                      <div className="flex items-center gap-2">
-                        <span className="w-12 font-semibold text-[var(--accent)]">Planlı</span>
-                        <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-[var(--surface)]">
-                          <motion.div
-                            initial={false}
-                            animate={{ width: `${barRatio}%` }}
-                            transition={{ type: "spring", stiffness: 130, damping: 20 }}
-                            className="h-full rounded-full bg-[var(--accent)]"
-                          />
-                        </div>
-                        <span className="w-14 text-right font-semibold text-[var(--ink)]">
-                          <NumberFlow
-                            value={primaryStats?.scheduled_kgco2 ?? 0}
-                            format={{ minimumFractionDigits: 1, maximumFractionDigits: 1 }}
-                            suffix=" kg"
-                          />
-                        </span>
-                      </div>
-                    </div>
-                  </div>
+                        <Icon className="h-3 w-3" />
+                        {t.label}
+                      </button>
+                    );
+                  })}
                 </div>
-              </section>
+                <button
+                  type="button"
+                  onClick={() => setDrawerOpen(false)}
+                  aria-label="Paneli kapat"
+                  className="p-1 rounded-md text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--surface)] cursor-pointer"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
 
-              {/* Unified Above-the-Fold Cockpit Grid: Map + Waveform (Left 66%) | Live GPU Rack + Queue (Right 34%) */}
-              <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.95fr)_335px]">
-                {/* LEFT: Real Geographic Turkiye Map seamlessly stacked over Interactive 72h Waveform */}
-                <div className="min-w-0 space-y-4">
-                  {data ? (
-                    <TurkiyeGridMap
-                      data={data}
-                      jobName={selectedJob.name}
-                      powerKw={selectedJob.powerKw}
-                      cursorHour={cursorHour}
-                      isPlaying={isPlaying}
-                    />
-                  ) : (
-                    <div
-                      aria-busy="true"
-                      className="h-[260px] animate-pulse rounded-xl border border-[var(--border)] bg-[var(--surface)]"
-                    />
-                  )}
-
-                  {loading && !data ? (
-                    <div
-                      aria-busy="true"
-                      className="h-[280px] animate-pulse rounded-xl border border-[var(--border)] bg-[var(--surface)]"
-                    />
-                  ) : (
-                    data && (
-                      <CarbonChart
-                        data={data}
-                        durationHours={selectedJob.durationHours}
-                        deadlineHours={selectedJob.deadlineHours}
-                        cursorHour={cursorHour}
-                        onCursorChange={setCursorHour}
-                        isPlaying={isPlaying}
-                        onTogglePlay={() => {
-                          if (!isPlaying && (cursorHour === null || cursorHour >= 71)) setCursorHour(0);
-                          setIsPlaying((p) => !p);
-                        }}
-                        onResetPlay={() => {
-                          setIsPlaying(false);
-                          setCursorHour(null);
-                        }}
-                      />
-                    )
-                  )}
-
-                  {data && (
-                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-4 py-2 text-xs">
-                      <span className="font-mono-num text-[var(--muted)]">
-                        P10–P90 Güven Aralığı:{" "}
-                        <strong className="text-[var(--ink)]">
-                          {p10Kg.toFixed(1)}–{p90Kg.toFixed(1)} kg CO2
-                        </strong>{" "}
-                        · {data.schedule.energy_kwh} kWh · {data.schedule.num_pauses} duraklama
-                      </span>
-                      <div className="flex items-center gap-1">
-                        <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={handleCopyCurl}>
-                          <Copy className="h-3 w-3" aria-hidden="true" />
-                          GSF API
-                        </Button>
-                        <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={handleExportCsv}>
-                          <FileSpreadsheet className="h-3 w-3" aria-hidden="true" />
-                          CSV
-                        </Button>
-                        <Button size="sm" variant="outline" className="h-7 px-2.5 text-xs" onClick={handleExportJson}>
-                          <Download className="h-3 w-3" aria-hidden="true" />
-                          JSON
-                        </Button>
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                {/* RIGHT: Live Ankara GPU Cluster Pod + Interactive Job Queue */}
-                <div className="space-y-4">
-                  {/* Live Ankara AI Cluster & Carbon Dial Pod */}
-                  <section
-                    aria-label="Ankara AI veri merkezi canlı durumu"
-                    className="rounded-xl border bg-[var(--surface)] p-4 transition-colors"
-                    style={{ borderColor: isGpuActive ? "var(--accent)" : "var(--border)" }}
-                  >
-                    <div className="flex items-center justify-between gap-3">
-                      {/* Radial Carbon Ring Gauge */}
-                      <div className="relative flex h-20 w-20 shrink-0 flex-col items-center justify-center">
-                        <svg width="80" height="80" viewBox="0 0 80 80" className="absolute -rotate-90" aria-hidden="true">
-                          <circle cx="40" cy="40" r={ringR} fill="none" stroke="var(--surface-subtle)" strokeWidth="5.5" />
-                          <motion.circle
-                            cx="40"
-                            cy="40"
-                            r={ringR}
-                            fill="none"
-                            stroke={ciColor}
-                            strokeWidth="5.5"
-                            strokeLinecap="round"
-                            strokeDasharray={ringC}
-                            initial={false}
-                            animate={{ strokeDashoffset: ringDash }}
-                            transition={{ type: "spring", stiffness: 95, damping: 18 }}
-                          />
-                        </svg>
-                        <span className="font-mono-num text-base font-bold leading-none text-[var(--ink)]">
-                          <NumberFlow value={Math.round(liveCi)} />
-                        </span>
-                        <span className="mt-0.5 font-mono-num text-[8.5px] text-[var(--muted)]">g/kWh</span>
-                      </div>
-
-                      <div className="min-w-0 flex-1 space-y-1.5">
-                        <div className="flex items-center justify-between">
-                          <span className="font-mono-num text-[10px] font-semibold" style={{ color: ciColor }}>
-                            {ciLabel}
-                          </span>
-                          <span
-                            className="rounded px-1.5 py-0.5 font-mono-num text-[10px] font-semibold"
-                            style={{
-                              backgroundColor: isGpuActive ? "var(--accent-soft)" : "var(--surface-subtle)",
-                              color: isGpuActive ? "var(--accent)" : "var(--muted)",
-                            }}
-                          >
-                            {isGpuActive ? "GPU AKTİF" : "BEKLEMEDE"}
-                          </span>
-                        </div>
-                        <div className="truncate text-xs font-semibold text-[var(--ink)]">
-                          TR-ANK-01 · {selectedJob.name}
-                        </div>
-                        {snap && (
-                          <div className="space-y-1">
-                            <div className="flex justify-between font-mono-num text-[10px]">
-                              <span className="text-[var(--accent)]">Yenilenebilir %{snap.renewable_share_pct}</span>
-                              <span className="text-[var(--warn)]">Fosil %{snap.fossil_share_pct}</span>
-                            </div>
-                            <div className="flex h-1.5 w-full overflow-hidden rounded-full bg-[var(--surface-subtle)]">
-                              <div className="h-full bg-[var(--accent)]" style={{ width: `${snap.renewable_share_pct}%` }} />
-                              <div className="h-full bg-[var(--warn)]/75" style={{ width: `${snap.fossil_share_pct}%` }} />
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* 8xGPU Rack Blade Bars */}
-                    <div className="mt-3 grid grid-cols-8 gap-1.5" aria-hidden="true">
-                      {Array.from({ length: 8 }).map((_, b) => (
-                        <div
-                          key={b}
-                          className="flex h-8 flex-col justify-end overflow-hidden rounded border border-[var(--border)] bg-[var(--surface-subtle)] p-0.5"
-                        >
-                          <motion.div
-                            initial={false}
-                            animate={{
-                              height: isGpuActive ? `${58 + ((b * 19 + curIdx * 13) % 38)}%` : "14%",
-                              opacity: isGpuActive ? 1 : 0.35,
-                            }}
-                            transition={{ type: "spring", stiffness: 170, damping: 18 }}
-                            className="w-full rounded-[2px]"
-                            style={{ backgroundColor: isGpuActive ? "var(--accent)" : "var(--muted)" }}
-                          />
-                        </div>
-                      ))}
-                    </div>
-                  </section>
-
-                  {/* Interactive GPU Job Queue */}
-                  <JobQueueRail
-                    jobs={jobs}
-                    selectedJobId={selectedJob.id}
-                    onSelectJob={(id) => {
-                      setSelectedJobId(id);
+              {/* Drawer Scrollable Body */}
+              <div className="flex-1 overflow-y-auto p-3">
+                {inspectorTab === "rack" && (
+                  <RackElevationInspector
+                    rack={selectedRack}
+                    activeHour={curIdx}
+                    onSelectHour={(h) => {
                       setIsPlaying(false);
-                      setCursorHour(null);
+                      setActiveHour(h);
                     }}
-                    onUpdateSelectedJob={updateSelectedJob}
-                    onAddJob={addJob}
-                    onDeleteJob={deleteJob}
-                    model={model}
-                    riskMode={riskMode}
-                    mode={mode}
-                    originIndex={originIndex}
-                    maxReplayIndex={maxReplayIndex}
-                    onModelChange={setModel}
-                    onRiskChange={setRiskMode}
-                    onOriginIndexChange={setOriginIndex}
+                  />
+                )}
+                {inspectorTab === "chart" && (
+                  <CarbonPtfChart
+                    timestamps={timestamps}
+                    p10={p10}
+                    p50={p50}
+                    p90={p90}
+                    ptfTry={ptfTry}
+                    activeHours={podBHours}
+                    batchHours={podCHours}
+                    deadlineHours={deadline}
+                    activeHour={curIdx}
+                    onSelectHour={(h) => {
+                      setIsPlaying(false);
+                      setActiveHour(h);
+                    }}
+                  />
+                )}
+                {inspectorTab === "export" && exportPanel}
+              </div>
+            </motion.aside>
+          )}
+        </AnimatePresence>
+
+        {/* BOTTOM FLOATING GLASS TIMELINE, NARRATOR & IMPACT DOCK */}
+        <div className="absolute bottom-3 inset-x-4 z-30 pointer-events-none">
+          <div className="pointer-events-auto mx-auto max-w-[1380px] rounded-2xl border border-[var(--border)] bg-[var(--surface)]/90 backdrop-blur-xl shadow-lg overflow-hidden">
+            {/* Narrator & Contextual Case Action Strip */}
+            <div
+              className={cn(
+                "px-4 py-2 border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-2 text-xs",
+                narrator.tone === "danger"
+                  ? "bg-[var(--warn)]/12 text-[var(--warn)]"
+                  : narrator.tone === "warn"
+                    ? "bg-[var(--solar)]/12 text-[var(--ink)]"
+                    : narrator.tone === "clean"
+                      ? "bg-[var(--accent-soft)]/50 text-[var(--ink)]"
+                      : "bg-[var(--surface-subtle)]/60 text-[var(--ink)]"
+              )}
+            >
+              <div className="flex items-center gap-2 min-w-0 flex-1">
+                <span
+                  className={cn(
+                    "font-mono-num text-[10px] font-bold px-1.5 py-0.5 rounded shrink-0 uppercase",
+                    narrator.tone === "danger"
+                      ? "bg-[var(--warn)] text-white"
+                      : narrator.tone === "warn"
+                        ? "bg-[var(--solar)] text-white"
+                        : narrator.tone === "clean"
+                          ? "bg-[var(--accent)] text-white"
+                          : "bg-[var(--ink)] text-[var(--surface)]"
+                  )}
+                >
+                  T+{curIdx}s {timestamps[curIdx] ? `· ${formatTrTime(timestamps[curIdx]).slice(-5)}` : ""}
+                </span>
+                <p className="truncate font-medium">{narrator.text}</p>
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                {caseId === "carbon_trap" && (
+                  <button
+                    type="button"
+                    onClick={() => selectCase("winwin")}
+                    className="rounded-md bg-[var(--ink)] text-[var(--surface)] px-2.5 py-1 text-[11px] font-semibold cursor-pointer"
+                  >
+                    α=0.70 Kazan-Kazan'a Geç
+                  </button>
+                )}
+                {caseId === "rebound" && (
+                  <button
+                    type="button"
+                    onClick={() => setCapEnabled((v) => !v)}
+                    className={cn(
+                      "inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[11px] font-semibold cursor-pointer transition-colors",
+                      capEnabled
+                        ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]"
+                        : "border-[var(--warn)] bg-[var(--warn)] text-white"
+                    )}
+                  >
+                    {capEnabled ? (
+                      <>
+                        <ShieldCheck className="h-3.5 w-3.5" /> Cap=8 AÇIK (-%67 Pik)
+                      </>
+                    ) : (
+                      <>
+                        <AlertTriangle className="h-3.5 w-3.5" /> Koruma KAPALI · Cap=8 Aç
+                      </>
+                    )}
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Playback Scrubber + Live CO2 / PTF Impact Readouts */}
+            <div className="px-4 py-2.5 flex flex-col md:flex-row md:items-center justify-between gap-3">
+              <div className="flex items-center gap-3 flex-1 min-w-0">
+                <button
+                  type="button"
+                  onClick={() => setIsPlaying((p) => !p)}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--ink)] text-[var(--surface)] px-3.5 py-2 text-xs font-semibold hover:opacity-90 cursor-pointer shrink-0"
+                >
+                  {isPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+                  {isPlaying ? "Duraklat" : "48s Oynat"}
+                </button>
+
+                <div className="flex-1 min-w-0">
+                  {/* Mini 48h Pod B Schedule Sparkbar right above slider */}
+                  <div className="grid grid-cols-[repeat(48,minmax(0,1fr))] gap-[2px] mb-1.5 h-2">
+                    {Array.from({ length: 48 }).map((_, h) => {
+                      const active = podBSet.has(h);
+                      const isCur = h === curIdx;
+                      return (
+                        <button
+                          key={h}
+                          type="button"
+                          onClick={() => {
+                            setIsPlaying(false);
+                            setActiveHour(h);
+                          }}
+                          aria-label={`Saat T+${h}`}
+                          className={cn(
+                            "rounded-[1px] cursor-pointer transition-all",
+                            active
+                              ? caseId === "rebound" && !capEnabled
+                                ? "bg-[var(--warn)]"
+                                : "bg-[var(--accent)]"
+                              : "bg-[var(--border)]",
+                            isCur && "ring-1 ring-[var(--ink)] scale-y-150"
+                          )}
+                        />
+                      );
+                    })}
+                  </div>
+                  <input
+                    type="range"
+                    min={0}
+                    max={47}
+                    value={curIdx}
+                    aria-label="48 saatlik zaman kaydırıcısı"
+                    onChange={(e) => {
+                      setIsPlaying(false);
+                      setActiveHour(Number(e.target.value));
+                    }}
+                    className="w-full h-1.5 rounded-lg accent-[var(--accent)] cursor-pointer block"
                   />
                 </div>
               </div>
-            </motion.div>
-          )}
 
-          {/* ==================== VIEW 2: ALL DETAILED RESULTS (M1–M4) ==================== */}
-          {view === "results" && (
-            <motion.div
-              key="view-results"
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -6 }}
-              transition={{ duration: 0.2 }}
-              className="space-y-6"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] pb-3">
-                <div>
-                  <h2 className="font-display text-xl font-bold text-[var(--ink)]">
-                    Detaylı Sonuçlar &amp; Doğrulama Raporu (M1 – M4)
-                  </h2>
-                  <p className="text-xs text-[var(--muted)]">
-                    Seçili iş ({selectedJob.name}) için karbon sınıfı + saatlik plan ve 2023–2025 görülmemiş test seti bilimsel sonuçları
-                  </p>
-                </div>
-                <Button size="sm" variant="outline" onClick={() => setView("scheduler")}>
-                  ← Kokpite Dön
-                </Button>
-              </div>
-
-              {data && (
-                <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-                  <CarbonGradeBar immediateCi={immediateCi} scheduledCi={scheduledCi} />
-                  <div className="space-y-2.5">
-                    <div className="flex items-center justify-between">
-                      <h3 className="font-display text-sm font-semibold text-[var(--ink)]">
-                        Planlanan Aktif Saatler ({activeHours.length}s)
-                      </h3>
-                      <div className="flex gap-1.5">
-                        <Button size="sm" variant="outline" onClick={handleExportCsv}>
-                          CSV
-                        </Button>
-                        <Button size="sm" variant="accent" onClick={handleExportJson}>
-                          JSON
-                        </Button>
-                      </div>
-                    </div>
-                    <ScheduleTable data={data} />
+              {/* Impact Metrics + Inspector Shortcut */}
+              <div className="flex items-center gap-2.5 shrink-0 border-t md:border-t-0 md:border-l border-[var(--border)] pt-2 md:pt-0 md:pl-3">
+                <div className="rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)]/70 px-2.5 py-1 min-w-[118px]">
+                  <div className="text-[9.5px] uppercase font-mono-num text-[var(--muted)]">CO₂ Tasarrufu</div>
+                  <div className="font-mono-num text-sm font-bold text-[var(--accent)] flex items-baseline gap-1">
+                    <NumberFlow value={Number(co2SavedPct.toFixed(1))} suffix="%" />
+                    <span className="text-[10px] font-normal text-[var(--muted)]">({savedKg.toFixed(0)}kg)</span>
                   </div>
                 </div>
-              )}
 
-              {m1 && (
-                <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-                  <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
-                    <div className="text-xs text-[var(--muted)]">M1 · Electricity Maps Farkı</div>
-                    <div className="font-mono-num mt-1 text-2xl font-bold text-[var(--accent)]">
-                      +{m1.average_difference_pct}%
-                    </div>
-                    <div className="text-[11px] text-[var(--muted)]">26.301 saat · r = {m1.pearson_r}</div>
-                  </div>
-                  <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
-                    <div className="text-xs text-[var(--muted)]">M2 · Naive&apos;e Göre RMSE</div>
-                    <div className="font-mono-num mt-1 text-2xl font-bold text-[var(--accent)]">
-                      -%51,5
-                    </div>
-                    <div className="text-[11px] text-[var(--muted)]">LightGBM &amp; XGBoost (hedef &gt;%20)</div>
-                  </div>
-                  <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
-                    <div className="text-xs text-[var(--muted)]">M3 · Gerçekçi 72s MAPE</div>
-                    <div className="font-mono-num mt-1 text-2xl font-bold text-[var(--ink)]">
-                      %3,8–4,5
-                    </div>
-                    <div className="text-[11px] text-[var(--muted)]">CQR TFT PI80 kapsama %81,0</div>
-                  </div>
-                  <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
-                    <div className="text-xs text-[var(--muted)]">M4 · 48s CO2 Tasarrufu</div>
-                    <div className="font-mono-num mt-1 text-2xl font-bold text-[var(--accent)]">
-                      -%9,9
-                    </div>
-                    <div className="text-[11px] text-[var(--muted)]">%85,8 Oracle · %100 Deadline</div>
+                <div
+                  className={cn(
+                    "rounded-lg border px-2.5 py-1 min-w-[126px]",
+                    costSavedPct < 0
+                      ? "border-[var(--warn)] bg-[var(--warn)]/10"
+                      : "border-[var(--border)] bg-[var(--surface-subtle)]/70"
+                  )}
+                >
+                  <div className="text-[9.5px] uppercase font-mono-num text-[var(--muted)]">PTF Fatura</div>
+                  <div
+                    className={cn(
+                      "font-mono-num text-sm font-bold flex items-baseline gap-1",
+                      costSavedPct < 0 ? "text-[var(--warn)]" : "text-[var(--solar)]"
+                    )}
+                  >
+                    <NumberFlow value={Number(costSavedPct.toFixed(1))} suffix="%" />
+                    <span className="text-[10px] font-normal text-[var(--muted)]">
+                      ({savedTry >= 0 ? `-${savedTry.toFixed(0)}` : `+${Math.abs(savedTry).toFixed(0)}`}₺)
+                    </span>
                   </div>
                 </div>
-              )}
 
-              <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-                {hfStress && (
-                  <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
-                    <h3 className="font-display text-sm font-semibold text-[var(--ink)]">
-                      Model Karşılaştırması — Gerçekçi Hava Tahmini (Historical Forecast)
-                    </h3>
-                    <p className="mt-0.5 text-xs text-[var(--muted)]">
-                      Görülmemiş Temmuz–Aralık 2025 test seti (MAPE % / RMSE gCO2eq/kWh)
-                    </p>
-                    <div className="mt-3 overflow-x-auto">
-                      <table className="w-full text-left text-xs">
-                        <thead className="border-b border-[var(--border)] font-mono-num text-[10.5px] text-[var(--muted)]">
-                          <tr>
-                            <th scope="col" className="py-2">Model</th>
-                            <th scope="col" className="py-2">24 saat</th>
-                            <th scope="col" className="py-2">48 saat</th>
-                            <th scope="col" className="py-2">72 saat</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-[var(--border)] font-mono-num">
-                          {(["lightgbm", "xgboost", "cnn_lstm", "tft"] as const).map((k) => (
-                            <tr key={k}>
-                              <th scope="row" className="py-2.5 font-sans font-semibold uppercase text-[var(--ink)]">
-                                {k.replace("_", "-")}
-                              </th>
-                              {(["24h", "48h", "72h"] as const).map((h) => (
-                                <td key={h} className="py-2.5">
-                                  <strong>%{hfStress[k][h].mape_pct}</strong>{" "}
-                                  <span className="text-[var(--muted)]">({hfStress[k][h].rmse})</span>
-                                </td>
-                              ))}
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  </div>
-                )}
-
-                {simHf && (
-                  <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
-                    <h3 className="font-display text-sm font-semibold text-[var(--ink)]">
-                      Şebeke Pik Sıçraması Önleme (24 × 6s GPU İşi, 48s Deadline)
-                    </h3>
-                    <p className="mt-0.5 text-xs text-[var(--muted)]">
-                      Saatlik kapasite sınırı ile şebeke aşırı yükünü önlerken karbon tasarrufunu koruma
-                    </p>
-                    <div className="mt-4 space-y-3">
-                      {[
-                        { key: "uncapped_24", label: "Sınırsız (Uncapped)", color: "var(--warn)" },
-                        { key: "capped_8", label: "Cap = 8 iş/saat (-%67 pik)", color: "var(--accent)" },
-                        { key: "capped_4", label: "Cap = 4 iş/saat (-%83 pik)", color: "var(--wind)" },
-                      ].map((row) => {
-                        const d = simHf.capacity_cap_demo[row.key];
-                        return (
-                          <div key={row.key} className="space-y-1">
-                            <div className="flex justify-between font-mono-num text-xs">
-                              <span className="text-[var(--ink)]">{row.label}</span>
-                              <span>
-                                Zirve <strong>{d.peak_hourly_jobs}</strong> ·{" "}
-                                <strong className="text-[var(--accent)]">-%{d.co2_savings_pct} CO2</strong>
-                              </span>
-                            </div>
-                            <div className="h-2.5 w-full overflow-hidden rounded-full bg-[var(--surface-subtle)]">
-                              <div
-                                className="h-full rounded-full"
-                                style={{ width: `${(d.peak_hourly_jobs / 24) * 100}%`, backgroundColor: row.color }}
-                              />
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setInspectorTab("chart");
+                    setDrawerOpen(true);
+                  }}
+                  className="hidden sm:inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-2 text-xs font-semibold text-[var(--ink)] hover:bg-[var(--surface-subtle)] cursor-pointer"
+                >
+                  <Activity className="h-3.5 w-3.5 text-[var(--accent)]" />
+                  Eğri &amp; Slurm
+                </button>
               </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
-              <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-                {[
-                  { title: "24 Saat Tahmini — En Etkili 6 Öznitelik (SHAP)", items: shap24.slice(0, 6) },
-                  { title: "72 Saat Tahmini — En Etkili 6 Öznitelik (SHAP)", items: shap72.slice(0, 6) },
-                ].map((grp) => {
-                  const maxV = Math.max(...grp.items.map((x: any) => x.mean_abs_shap), 1);
-                  return (
-                    <div key={grp.title} className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
-                      <h3 className="mb-3 font-display text-sm font-semibold text-[var(--ink)]">{grp.title}</h3>
-                      <div className="space-y-2.5">
-                        {grp.items.map((it: any) => (
-                          <div key={it.feature} className="space-y-1">
-                            <div className="flex justify-between font-mono-num text-xs">
-                              <span className="text-[var(--ink)]">{it.feature}</span>
-                              <span className="text-[var(--muted)]">{it.mean_abs_shap.toFixed(2)} g/kWh</span>
-                            </div>
-                            <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--surface-subtle)]">
-                              <div
-                                className="h-full rounded-full bg-[var(--accent)]"
-                                style={{ width: `${(it.mean_abs_shap / maxV) * 100}%` }}
-                              />
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  );
-                })}
+  // ===========================================================================
+  // VIEW 2 & VIEW 3: 2D TECHNICAL BLUEPRINT OR SCIENTIFIC EVIDENCE (M1-M5)
+  // ===========================================================================
+  return (
+    <div className="min-h-screen bg-[var(--bg)] text-[var(--ink)] flex flex-col">
+      <Toaster position="bottom-right" richColors />
+      {topBar}
+
+      <main className="flex-1 mx-auto w-full max-w-[1440px] px-4 sm:px-6 py-5 space-y-4">
+        {view === "blueprint2d" ? (
+          <>
+            <DataCenterArchitecturalStage
+              racks={racks}
+              selectedRackId={selectedRack.id}
+              onSelectRack={setSelectedRackId}
+              activeHour={curIdx}
+              timestamp={timestamps[curIdx] ?? null}
+              ciValue={curCi}
+              ptfTry={curPtf}
+              renewablePct={renPct}
+              windPct={windPct}
+              solarPct={solarPct}
+              hydroPct={hydroPct}
+              fossilPct={fossilPct}
+              ankaraTempC={snap?.ankara_temp_c ?? 16}
+              transformerLoadPct={transformerLoadPct}
+              isReboundCase={caseId === "rebound"}
+              capEnabled={capEnabled}
+              onToggleCap={() => setCapEnabled((v) => !v)}
+              reboundPeakJobs={capEnabled ? 8 : 24}
+              narratorText={narrator.text}
+              narratorTone={narrator.tone}
+              onSwitchTo3D={() => setView("studio3d")}
+            />
+
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+              <div className="lg:col-span-8 flex flex-col gap-4">
+                <CarbonPtfChart
+                  timestamps={timestamps}
+                  p10={p10}
+                  p50={p50}
+                  p90={p90}
+                  ptfTry={ptfTry}
+                  activeHours={podBHours}
+                  batchHours={podCHours}
+                  deadlineHours={deadline}
+                  activeHour={curIdx}
+                  onSelectHour={(h) => {
+                    setIsPlaying(false);
+                    setActiveHour(h);
+                  }}
+                />
+                <section className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
+                  <h3 className="font-display text-sm font-semibold text-[var(--ink)] mb-3 flex items-center gap-2">
+                    <Terminal className="h-4 w-4 text-[var(--accent)]" />
+                    Özel Ayarlar &amp; Üretime Hazır Slurm / Kubernetes Çıktısı
+                  </h3>
+                  {exportPanel}
+                </section>
               </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
+              <div className="lg:col-span-4">
+                <RackElevationInspector
+                  rack={selectedRack}
+                  activeHour={curIdx}
+                  onSelectHour={(h) => {
+                    setIsPlaying(false);
+                    setActiveHour(h);
+                  }}
+                />
+              </div>
+            </div>
+          </>
+        ) : (
+          <AdvancedEvidenceView
+            metrics={metrics}
+            advanced={advanced}
+            data={data}
+            powerKw={powerKw}
+          />
+        )}
       </main>
-
-      <footer className="mt-6 border-t border-[var(--border)] py-3.5 text-center font-mono-num text-[11px] text-[var(--muted)]">
-        VOLT // ANKARA · TÜRKİYE ULUSAL ŞEBEKESİ (TR) · EPİAŞ + OPEN-METEO · GSF CARBON AWARE SDK
-      </footer>
-
-      <CommandMenu
-        open={cmdOpen}
-        onOpenChange={setCmdOpen}
-        onModeChange={setMode}
-        onModelChange={setModel}
-        onPolicyChange={(p) => updateSelectedJob({ policy: p })}
-        onRiskChange={setRiskMode}
-        onPresetSelect={(id) => {
-          const map: Record<string, string> = { h100: "job-llm", a100: "job-vision", etl: "job-etl" };
-          if (map[id]) setSelectedJobId(map[id]);
-        }}
-        onOpenBenchmarks={() => setView("results")}
-        onExportCsv={handleExportCsv}
-        onExportJson={handleExportJson}
-      />
-
-      <BenchmarksDrawer open={drawerOpen} onOpenChange={setDrawerOpen} />
     </div>
   );
 }

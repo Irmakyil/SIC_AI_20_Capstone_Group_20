@@ -9,6 +9,7 @@ export interface ScheduleRequest {
   power_kw: number;
   policy: SchedulingPolicy;
   risk_mode: RiskMode;
+  carbon_weight: number;
   min_block_hours: number;
   pause_overhead_pct: number;
   model: ForecastModel;
@@ -16,10 +17,25 @@ export interface ScheduleRequest {
   origin_index?: number | null;
 }
 
+export interface ScheduleExportRequest extends ScheduleRequest {
+  job_name: string;
+  command: string;
+  gpus: number;
+  image?: string;
+}
+
 export interface EmissionStats {
   immediate_kgco2: number;
   scheduled_kgco2: number;
   saved_kgco2: number;
+  savings_pct: number;
+}
+
+export interface CostStats {
+  carbon_weight_alpha: number;
+  immediate_try: number;
+  scheduled_try: number;
+  saved_try: number;
   savings_pct: number;
 }
 
@@ -33,6 +49,8 @@ export interface GridSnapshot {
   wind_100m_kmh: number;
   konya_solar_wm2: number;
   ankara_temp_c: number;
+  ptf_try_mwh?: number;
+  ptf_usd_mwh?: number;
 }
 
 export interface ForecastPayload {
@@ -47,6 +65,9 @@ export interface ForecastPayload {
   p50: number[];
   p90: number[];
   actual: number[] | null;
+  ptf_forecast_try_mwh?: number[];
+  ptf_actual_try_mwh?: number[] | null;
+  ptf_actual_usd_mwh?: number[] | null;
   grid_snapshot?: GridSnapshot;
   fallback_reason: string | null;
 }
@@ -57,6 +78,7 @@ export interface ScheduleResponse {
   origin_time: string;
   policy: SchedulingPolicy;
   risk_mode: RiskMode;
+  carbon_weight: number;
   fallback_reason: string | null;
   schedule: {
     active_hours: number[];
@@ -69,7 +91,27 @@ export interface ScheduleResponse {
   };
   emissions_predicted: EmissionStats;
   emissions_actual: EmissionStats | null;
+  cost_estimated: CostStats;
   forecast: ForecastPayload;
+}
+
+export interface ExportManifestResponse {
+  job_name: string;
+  planned_start_tr: string;
+  emissions_predicted: EmissionStats;
+  cost_estimated: CostStats;
+  slurm: {
+    format: string;
+    begin_time: string;
+    cli_command: string;
+    script: string;
+  };
+  kubernetes: {
+    format: string;
+    schedule_cron: string;
+    timezone: string;
+    yaml: string;
+  };
 }
 
 export interface HealthResponse {
@@ -105,8 +147,31 @@ export async function optimizeSchedule(
   return res.json();
 }
 
+export async function exportScheduleManifests(
+  req: ScheduleExportRequest,
+  signal?: AbortSignal
+): Promise<ExportManifestResponse> {
+  const res = await fetch(`${API_BASE}/schedule/export`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(req),
+    signal,
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: `HTTP ${res.status}` }));
+    throw new Error(err.detail ?? "Üretim manifesti oluşturulamadı");
+  }
+  return res.json();
+}
+
 export async function fetchMetricsSummary(): Promise<Record<string, any>> {
   const res = await fetch(`${API_BASE}/metrics/summary`);
   if (!res.ok) throw new Error(`Metrikler yüklenemedi (${res.status})`);
+  return res.json();
+}
+
+export async function fetchAdvancedMetrics(): Promise<Record<string, any>> {
+  const res = await fetch(`${API_BASE}/metrics/advanced`);
+  if (!res.ok) throw new Error(`Gelişmiş analizler yüklenemedi (${res.status})`);
   return res.json();
 }

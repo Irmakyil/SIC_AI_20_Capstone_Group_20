@@ -45,7 +45,8 @@ Multi-horizon (1h–72h) probabilistic electricity grid carbon intensity forecas
 
 - `docs/Idea_Proposal.docx` — Initial project proposal and problem framing
 - `docs/Concept_Note_and_Implementation_Plan.docx` — Architecture, milestones (M1–M5), and implementation plan
-- `docs/Data_Preparation_Feature_Engineering_and_Model_Exploration.docx` — Full technical report covering data preparation, EDA, feature engineering, ML/DL benchmarks, and workload scheduling results
+- `docs/Data_Preparation_Feature_Engineering_and_Model_Exploration.docx` — Technical report covering data preparation, EDA, feature engineering, ML/DL benchmarks, and workload scheduling results
+- `docs/Model_Refinement_and_Test_Submission.docx` — Model refinement, 4-season walk-forward CV, Hybrid Ensemble, Carbon–Cost Pareto co-optimization, unseen test submission, and deployment documentation
 
 ---
 
