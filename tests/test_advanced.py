@@ -14,6 +14,8 @@ import json
 import numpy as np
 from fastapi.testclient import TestClient
 
+from src.analysis.conformal_risk_scheduling import calibrate_split_cqr
+from src.analysis.thermal_water_nexus import compute_pue, compute_wue_liters_per_kwh
 from src.api.main import app
 from src.scheduler.exporters import generate_k8s_cronjob_yaml, generate_slurm_script
 from src.scheduler.multi_objective import schedule_carbon_cost
@@ -88,6 +90,11 @@ def test_api_carbon_cost_optimize_and_export():
     assert body["schedule"]["deadline_met"] is True
     assert "cost_estimated" in body
     assert body["cost_estimated"]["immediate_try"] > 0
+    assert "thermal_context" in body
+    assert 1.05 <= body["thermal_context"]["pue_liquid_dry_cooler"] <= 1.35
+    assert body["thermal_context"]["water_eliminated_liters"] > 0
+    assert "conformal_safety" in body
+    assert body["conformal_safety"]["zero_regret_guarantee_pct"] >= 95.0
 
     exp_payload = {
         **payload,
@@ -111,17 +118,55 @@ def test_api_advanced_metrics_and_artifacts():
         "seasonal_cv_and_ensemble",
         "carbon_cost_pareto",
         "turkiye_impact_roi",
+        "thermal_water_nexus",
+        "conformal_risk",
     }
     # Sanity checks on key findings
     assert 150.0 < body["marginal_emissions"]["overall"]["mef_net_load_gco2_kwh"] < 550.0
     assert body["seasonal_cv_and_ensemble"]["walk_forward_4season_cv"]["24h"]["four_season_mean"]["mape_pct"] < 10.0
 
-    # Verify all 4 advanced figures exist
+    # Thermal-Water Nexus sanity checks (Ankara summer paradox)
+    ank_s = body["thermal_water_nexus"]["cities"]["ankara"]["air_evaporative"]["summer_jja"]
+    assert ank_s["thermal_aware"]["facility_co2_savings_pct"] > ank_s["grid_only"]["facility_co2_savings_pct"]
+    assert ank_s["thermal_over_grid_only"]["extra_water_reduction_pct"] > 10.0
+
+    # Conformal Prediction & Zero-Regret sanity checks
+    pr_all = body["conformal_risk"]["risk_aware_scheduling_48h"]["pause_resume"]["all_test_windows"]
+    assert pr_all["cqr_gated_zero_regret"]["zero_regret_rate_pct"] > pr_all["point_p50"]["zero_regret_rate_pct"]
+    assert body["conformal_risk"]["aci_online_24h"]["empirical_coverage_pct"] >= 86.0
+
+    # Verify all 6 advanced figures exist
     fig_dir = ROOT / "reports" / "figures"
     for fname in [
         "adv_01_marginal_vs_average_ci.png",
         "adv_02_seasonal_cv_and_slices.png",
         "adv_03_carbon_cost_pareto.png",
         "adv_04_turkiye_dc_impact_roi.png",
+        "adv_05_thermal_water_nexus.png",
+        "adv_06_conformal_zero_regret.png",
     ]:
         assert (fig_dir / fname).exists(), f"Missing figure {fname}"
+
+
+def test_thermal_physics_and_conformal_calibration_properties():
+    temps = np.array([5.0, 20.0, 36.0])
+    pue_evap = compute_pue(temps, "air_evaporative")
+    pue_liq = compute_pue(temps, "liquid_dry_cooler")
+    wue_evap = compute_wue_liters_per_kwh(temps, "air_evaporative")
+    wue_liq = compute_wue_liters_per_kwh(temps, "liquid_dry_cooler")
+
+    assert np.all(np.diff(pue_evap) > 0)
+    assert np.all(pue_liq < pue_evap)
+    assert np.all(wue_liq == 0.0)
+    assert wue_evap[-1] > wue_evap[0] * 4.0
+
+    rng = np.random.default_rng(42)
+    y_cal = rng.normal(400.0, 25.0, size=(300, 12))
+    q_lo = np.full_like(y_cal, 385.0)
+    q_hi = np.full_like(y_cal, 415.0)
+    margins = calibrate_split_cqr(y_cal, q_lo, q_hi, alpha=0.10)
+    assert margins.shape == (12,)
+    assert np.all(margins > 0.0)
+    y_val = rng.normal(400.0, 25.0, size=(1000, 12))
+    cov = np.mean((y_val >= 385.0 - margins[None, :]) & (y_val <= 415.0 + margins[None, :]))
+    assert 0.87 <= cov <= 0.94

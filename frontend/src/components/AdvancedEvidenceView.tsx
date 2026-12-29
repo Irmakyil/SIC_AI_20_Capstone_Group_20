@@ -1,5 +1,5 @@
 import * as React from "react";
-import { CheckCircle2, Factory, Layers, Leaf, Scale, ShieldCheck, TrendingDown } from "lucide-react";
+import { CheckCircle2, Droplets, Factory, Layers, Leaf, Scale, ShieldAlert, ShieldCheck, ThermometerSun, TrendingDown } from "lucide-react";
 import { TurkiyeGridMap } from "./TurkiyeGridMap";
 import type { ScheduleResponse } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -25,6 +25,8 @@ export function AdvancedEvidenceView({
   const seas = advanced?.seasonal_cv_and_ensemble;
   const pareto = advanced?.carbon_cost_pareto;
   const roi = advanced?.turkiye_impact_roi;
+  const thermal = advanced?.thermal_water_nexus;
+  const conformal = advanced?.conformal_risk;
 
   const p48: any[] = pareto?.pareto_simulation?.by_deadline?.["48h"]?.pause_resume ?? [];
   const dc10 = roi?.single_10mw_ai_datacenter;
@@ -33,10 +35,19 @@ export function AdvancedEvidenceView({
   const slices = seas?.hard_regime_slice_analysis_h24?.slices;
   const ensHf = seas?.hybrid_ensemble?.historical_forecast;
 
+  const ankSummer = thermal?.cities?.ankara?.air_evaporative?.summer_jja;
+  const ankNexus = thermal?.facility_10mw_ankara_nexus;
+  const diurnalSummer: any[] = thermal?.summer_diurnal_paradox_ankara ?? [];
+
+  const confPrAll = conformal?.risk_aware_scheduling_48h?.pause_resume?.all_test_windows;
+  const confPrVol = conformal?.risk_aware_scheduling_48h?.pause_resume?.high_uncertainty_top20pct_windows;
+  const confCone: any[] = conformal?.sample_72h_conformal_cone ?? [];
+  const confRegimes = conformal?.regime_diagnostics_24h;
+
   return (
     <div className="space-y-6">
-      {/* Top 5 Verified Headline KPIs */}
-      <section aria-label="Doğrulanmış bilimsel kilometre taşları" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+      {/* Top 6 Verified Headline KPIs */}
+      <section aria-label="Doğrulanmış bilimsel kilometre taşları" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3">
         {[
           {
             tag: "M1 · DOĞRULAMA",
@@ -45,48 +56,337 @@ export function AdvancedEvidenceView({
             icon: CheckCircle2,
           },
           {
-            tag: "M3 · GERÇEKÇİ HAVA TESTİ",
-            value: "3.80–4.56%",
-            sub: "4 modelde MAPE (<%10 hedef) · TFT PI80 %81.0",
-            icon: ShieldCheck,
-          },
-          {
             tag: "4 MEVSİM WALK-FORWARD",
             value: seas ? `%${Number(seas.walk_forward_4season_cv["24h"].four_season_mean.mape_pct).toFixed(2)}` : "%4.00",
-            sub: "8.760 saat tam yıl · Tüm 4 mevsimde +25–48%",
+            sub: "8.760 saat tam yıl · Tüm mevsimde +25–48%",
             icon: Layers,
           },
           {
             tag: "PARETO (α = 0.70)",
             value: "-%7.9 / -%12.4",
-            sub: "Aynı anda CO₂ ve EPİAŞ PTF fatura tasarrufu",
+            sub: "Aynı anda CO₂ ve EPİAŞ PTF fatura düşüşü",
             icon: Scale,
           },
           {
-            tag: "MARJİNAL EMİSYON (MEF)",
+            tag: "MARJİNAL EMİSYON",
             value: mef ? `${mef.overall.mef_net_load_gco2_kwh} g` : "268.9 g",
             sub: mef
               ? `Hidro %${mef.overall.marginal_fuel_shares_pct.dammed_hydro} · Gaz %${mef.overall.marginal_fuel_shares_pct.natural_gas}`
               : "R² = 0.682 · Kömür baz yük (%9)",
             icon: Leaf,
           },
+          {
+            tag: "ISIL & SU NEXUS (SDG 6)",
+            value: ankNexus ? `${ankNexus.modern_nvl72_liquid_dry_cooler.water_eliminated_vs_evaporative_million_liters_yr} Mn L` : "37.6 Mn L",
+            sub: ankSummer
+              ? `Yaz suyu +${ankSummer.thermal_over_grid_only.extra_water_reduction_pct.toFixed(1)}% · Net-0 Su`
+              : "15 olimpik havuz/yıl · PUE(T)×CI",
+            icon: Droplets,
+          },
+          {
+            tag: "CONFORMAL SIFIR-PİŞMANLIK",
+            value: confPrAll ? `%${confPrAll.cqr_gated_zero_regret.zero_regret_rate_pct}` : "%97.02",
+            sub: conformal
+              ? `ACI %${conformal.aci_online_24h.empirical_coverage_pct.toFixed(1)} · Zor gün P99 \u2212%0.30`
+              : "CQR-Gated güvenilir karar garantisi",
+            icon: ShieldCheck,
+          },
         ].map((card) => {
           const Icon = card.icon;
           return (
             <div
               key={card.tag}
-              className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 flex flex-col justify-between gap-2"
+              className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3.5 flex flex-col justify-between gap-1.5"
             >
               <div className="flex items-center justify-between text-[10px] font-mono-num tracking-wider text-[var(--muted)]">
-                <span>{card.tag}</span>
-                <Icon className="h-3.5 w-3.5 text-[var(--accent)]" />
+                <span className="truncate">{card.tag}</span>
+                <Icon className="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" />
               </div>
-              <div className="font-mono-num text-xl font-bold text-[var(--ink)] whitespace-nowrap">{card.value}</div>
+              <div className="font-mono-num text-lg font-bold text-[var(--ink)] whitespace-nowrap">{card.value}</div>
               <div className="text-[11px] text-[var(--muted)] leading-snug">{card.sub}</div>
             </div>
           );
         })}
       </section>
+
+      {/* Row 2: Two Capstone Differentiators — Thermal-Water Nexus & Conformal Zero-Regret */}
+      {(thermal || conformal) && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          {/* Left: Thermal-Aware Carbon + PUE + Water Nexus */}
+          {thermal && (
+            <section className="lg:col-span-6 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 flex flex-col justify-between gap-3">
+              <div>
+                <h2 className="font-display text-sm font-bold text-[var(--ink)] flex items-center gap-1.5">
+                  <ThermometerSun className="h-4 w-4 text-[var(--solar)]" />
+                  Isıl-Farkında (Thermal + Su + PUE) Nexus · CO₂ = IT × PUE(T) × CI
+                </h2>
+                <p className="text-xs text-[var(--muted)] mt-0.5">
+                  Yaz öğle paradoksu: Sadece şebeke karbonunu izleyen klasik zamanlayıcı Ankara&apos;da 34–38°C sıcağa atlayarak
+                  buharlaşmalı su tüketimini <strong className="text-[var(--warn)]">+%19,0 artırır</strong>; Isıl-Farkında zamanlama hem gerçek
+                  tesis CO₂&apos;sini daha çok düşürür hem suyu kurtarır.
+                </p>
+              </div>
+
+              {/* Ankara Summer Diurnal Paradox SVG */}
+              {diurnalSummer.length > 0 && (
+                <div className="rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)]/45 p-2.5">
+                  <svg viewBox="0 0 520 155" className="w-full h-auto" role="img" aria-label="Ankara Yaz Öğle Karbon ve PUE Paradoksu">
+                    {(() => {
+                      const pad = { l: 38, r: 16, t: 22, b: 22 };
+                      const w = 520 - pad.l - pad.r;
+                      const h = 155 - pad.t - pad.b;
+                      const minV = 350;
+                      const maxV = 655;
+                      const xMap = (hr: number) => pad.l + (hr / 23) * w;
+                      const yMap = (v: number) => pad.t + h - ((v - minV) / (maxV - minV)) * h;
+                      const gridPath = diurnalSummer
+                        .map((r, i) => `${i === 0 ? "M" : "L"}${xMap(r.hour).toFixed(1)},${yMap(r.grid_ci).toFixed(1)}`)
+                        .join(" ");
+                      const effPath = diurnalSummer
+                        .map((r, i) => `${i === 0 ? "M" : "L"}${xMap(r.hour).toFixed(1)},${yMap(r.eff_ci_evap).toFixed(1)}`)
+                        .join(" ");
+                      const liqPath = diurnalSummer
+                        .map((r, i) => `${i === 0 ? "M" : "L"}${xMap(r.hour).toFixed(1)},${yMap(r.eff_ci_liq).toFixed(1)}`)
+                        .join(" ");
+                      return (
+                        <>
+                          {/* Midday heat penalty zone (12-16h) */}
+                          <rect
+                            x={xMap(12)}
+                            y={pad.t}
+                            width={xMap(16) - xMap(12)}
+                            height={h}
+                            fill="#f59e0b"
+                            opacity="0.14"
+                          />
+                          <text x={(xMap(12) + xMap(16)) / 2} y={pad.t + h - 5} textAnchor="middle" fontSize="7.8" fontWeight="700" fill="#b45309" className="font-mono-num">
+                            ÖĞLE ISI CEZASI (31°C+)
+                          </text>
+                          {[400, 500, 600].map((v) => (
+                            <g key={v}>
+                              <line x1={pad.l} y1={yMap(v)} x2={520 - pad.r} y2={yMap(v)} stroke="var(--border)" strokeDasharray="2 3" />
+                              <text x={pad.l - 5} y={yMap(v) + 3} textAnchor="end" fontSize="8.5" fill="var(--muted)" className="font-mono-num">
+                                {v}
+                              </text>
+                            </g>
+                          ))}
+                          <path d={effPath} fill="none" stroke="#dc2626" strokeWidth="2.2" />
+                          <path d={liqPath} fill="none" stroke="#059669" strokeWidth="1.9" strokeDasharray="4 2" />
+                          <path d={gridPath} fill="none" stroke="#0284c7" strokeWidth="1.9" />
+                          {[0, 6, 12, 18, 23].map((hr) => (
+                            <text key={hr} x={xMap(hr)} y={150} textAnchor="middle" fontSize="8.5" fill="var(--muted)" className="font-mono-num">
+                              {String(hr).padStart(2, "0")}:00
+                            </text>
+                          ))}
+                          {/* Dedicated top legend row (zero overlap with chart or heat zone!) */}
+                          <g className="font-mono-num" fontSize="8">
+                            <line x1={pad.l} y1={10} x2={pad.l + 14} y2={10} stroke="#dc2626" strokeWidth="2.2" />
+                            <text x={pad.l + 18} y={13} fill="var(--ink)">Evap PUE×CI</text>
+                            <line x1={pad.l + 92} y1={10} x2={pad.l + 106} y2={10} stroke="#059669" strokeWidth="2" strokeDasharray="3 2" />
+                            <text x={pad.l + 110} y={13} fill="var(--ink)">NVL72 PUE×CI</text>
+                            <line x1={pad.l + 190} y1={10} x2={pad.l + 204} y2={10} stroke="#0284c7" strokeWidth="2" />
+                            <text x={pad.l + 208} y={13} fill="var(--ink)">Şebeke CI</text>
+                          </g>
+                        </>
+                      );
+                    })()}
+                  </svg>
+                </div>
+              )}
+
+              {/* 3-City Summer Benchmark Table */}
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs border-collapse font-mono-num">
+                  <thead>
+                    <tr className="border-b border-[var(--border)] bg-[var(--surface-subtle)] text-[var(--muted)] font-sans">
+                      <th className="text-left py-1.5 px-2">Şehir (Yaz · Haz–Ağu)</th>
+                      <th className="text-right py-1.5 px-2">Saf CI CO₂</th>
+                      <th className="text-right py-1.5 px-2">Isıl-Farkında CO₂</th>
+                      <th className="text-right py-1.5 px-2">Saf CI Su</th>
+                      <th className="text-right py-1.5 px-2">Isıl Su Farkı</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[var(--border)]">
+                    {(["ankara", "izmir", "konya"] as const).map((ck) => {
+                      const c = thermal.cities?.[ck];
+                      const s = c?.air_evaporative?.summer_jja;
+                      if (!s) return null;
+                      return (
+                        <tr key={ck}>
+                          <td className="py-1.5 px-2 font-sans font-medium text-[var(--ink)]">{c.label}</td>
+                          <td className="py-1.5 px-2 text-right text-[var(--muted)]">-%{s.grid_only.facility_co2_savings_pct.toFixed(2)}</td>
+                          <td className="py-1.5 px-2 text-right font-semibold text-[var(--accent)]">-%{s.thermal_aware.facility_co2_savings_pct.toFixed(2)}</td>
+                          <td className="py-1.5 px-2 text-right text-[var(--warn)]">
+                            {s.grid_only.water_savings_pct < 0 ? `+${Math.abs(s.grid_only.water_savings_pct).toFixed(1)}% artar` : `-${s.grid_only.water_savings_pct.toFixed(1)}%`}
+                          </td>
+                          <td className="py-1.5 px-2 text-right font-semibold text-[var(--wind)]">
+                            -%{s.thermal_over_grid_only.extra_water_reduction_pct.toFixed(1)} su
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+
+              {ankNexus && (
+                <div className="rounded-lg border border-[var(--accent)]/40 bg-[var(--accent-soft)]/35 p-2.5 text-xs flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-[var(--ink)]">
+                    <strong>10 MW Ankara Kampüsü:</strong> Geleneksel kule{" "}
+                    <span className="font-mono-num font-semibold">{ankNexus.legacy_air_evaporative.baseline_water_million_liters_yr} Mn L/yıl</span> su harcar →{" "}
+                    <strong className="text-[var(--accent)]">NVL72 Kapalı Devre: 0 L (15 olimpik havuz/yıl kurtarır)</strong>
+                  </span>
+                  <span className="font-mono-num font-bold text-[var(--accent)]">
+                    -{Math.round(ankNexus.modern_nvl72_liquid_dry_cooler.combined_hardware_plus_ai_co2_saved_tonnes_yr).toLocaleString("tr-TR")} tCO₂/yıl
+                  </span>
+                </div>
+              )}
+            </section>
+          )}
+
+          {/* Right: Conformal Prediction (CQR + Online ACI) & Zero-Regret Scheduling */}
+          {conformal && (
+            <section className="lg:col-span-6 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 flex flex-col justify-between gap-3">
+              <div>
+                <h2 className="font-display text-sm font-bold text-[var(--ink)] flex items-center gap-1.5">
+                  <ShieldAlert className="h-4 w-4 text-[var(--accent)]" />
+                  Conformal Prediction (CQR + Online ACI) &amp; Sıfır-Pişmanlık Garantisi
+                </h2>
+                <p className="text-xs text-[var(--muted)] mt-0.5">
+                  &ldquo;Tahmin yanılırsa ne olur?&rdquo; sorusuna istatistiksel yanıt: Mevsim kaymasında statik CQR %{conformal.coverage_by_horizon["All 1-72h"].cqr_90_coverage_pct}&apos;e düşerken{" "}
+                  <strong className="text-[var(--ink)]">Online ACI (Gibbs &amp; Candès) %{conformal.aci_online_24h.empirical_coverage_pct}</strong> kapsama sağlar;{" "}
+                  <strong className="text-[var(--accent)]">CQR-Gated</strong> kararların %{confPrAll?.cqr_gated_zero_regret?.zero_regret_rate_pct}&apos;ında sıfır pişmanlık verir.
+                </p>
+              </div>
+
+              {/* 72-Hour Calibrated Conformal Uncertainty Cone SVG */}
+              {confCone.length > 0 && (
+                <div className="rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)]/45 p-2.5">
+                  <svg viewBox="0 0 520 155" className="w-full h-auto" role="img" aria-label="72 Saatlik Kalibreli Conformal Güven Konisi">
+                    {(() => {
+                      const pad = { l: 38, r: 16, t: 14, b: 22 };
+                      const w = 520 - pad.l - pad.r;
+                      const h = 155 - pad.t - pad.b;
+                      const vals = confCone.flatMap((r) => [r.cqr90_lo, r.cqr90_hi, r.actual]);
+                      const minV = Math.floor(Math.min(...vals) / 20) * 20;
+                      const maxV = Math.ceil(Math.max(...vals) / 20) * 20;
+                      const xMap = (hr: number) => pad.l + ((hr - 1) / 71) * w;
+                      const yMap = (v: number) => pad.t + h - ((v - minV) / Math.max(maxV - minV, 1)) * h;
+
+                      const poly90 =
+                        confCone.map((r) => `${xMap(r.hour).toFixed(1)},${yMap(r.cqr90_hi).toFixed(1)}`).join(" ") +
+                        " " +
+                        [...confCone]
+                          .reverse()
+                          .map((r) => `${xMap(r.hour).toFixed(1)},${yMap(r.cqr90_lo).toFixed(1)}`)
+                          .join(" ");
+                      const poly80 =
+                        confCone.map((r) => `${xMap(r.hour).toFixed(1)},${yMap(r.cqr80_hi).toFixed(1)}`).join(" ") +
+                        " " +
+                        [...confCone]
+                          .reverse()
+                          .map((r) => `${xMap(r.hour).toFixed(1)},${yMap(r.cqr80_lo).toFixed(1)}`)
+                          .join(" ");
+                      const p50Path = confCone
+                        .map((r, i) => `${i === 0 ? "M" : "L"}${xMap(r.hour).toFixed(1)},${yMap(r.p50).toFixed(1)}`)
+                        .join(" ");
+                      const actPath = confCone
+                        .map((r, i) => `${i === 0 ? "M" : "L"}${xMap(r.hour).toFixed(1)},${yMap(r.actual).toFixed(1)}`)
+                        .join(" ");
+                      return (
+                        <>
+                          {[minV + (maxV - minV) * 0.25, (minV + maxV) / 2, minV + (maxV - minV) * 0.75].map((v) => (
+                            <g key={v}>
+                              <line x1={pad.l} y1={yMap(v)} x2={520 - pad.r} y2={yMap(v)} stroke="var(--border)" strokeDasharray="2 3" />
+                              <text x={pad.l - 5} y={yMap(v) + 3} textAnchor="end" fontSize="8.5" fill="var(--muted)" className="font-mono-num">
+                                {Math.round(v)}
+                              </text>
+                            </g>
+                          ))}
+                          <polygon points={poly90} fill="#0284c7" opacity="0.14" />
+                          <polygon points={poly80} fill="#0284c7" opacity="0.22" />
+                          <path d={p50Path} fill="none" stroke="#0284c7" strokeWidth="2.0" />
+                          <path d={actPath} fill="none" stroke="var(--ink)" strokeWidth="1.5" strokeDasharray="3 2" />
+                          {[1, 24, 48, 72].map((hr) => (
+                            <text key={hr} x={xMap(hr)} y={150} textAnchor="middle" fontSize="8.5" fill="var(--muted)" className="font-mono-num">
+                              +{hr}s
+                            </text>
+                          ))}
+                          <g className="font-mono-num" fontSize="8">
+                            <rect x={pad.l + 4} y={pad.t + 2} width="12" height="7" fill="#0284c7" opacity="0.24" />
+                            <text x={pad.l + 20} y={pad.t + 9} fill="var(--ink)">CQR %90/%80 Bant</text>
+                            <line x1={pad.l + 115} y1={pad.t + 6} x2={pad.l + 129} y2={pad.t + 6} stroke="#0284c7" strokeWidth="2" />
+                            <text x={pad.l + 133} y={pad.t + 9} fill="var(--ink)">P50 Tahmin</text>
+                            <line x1={pad.l + 195} y1={pad.t + 6} x2={pad.l + 209} y2={pad.t + 6} stroke="var(--ink)" strokeWidth="1.6" strokeDasharray="3 2" />
+                            <text x={pad.l + 213} y={pad.t + 9} fill="var(--ink)">Gerçek EPİAŞ</text>
+                          </g>
+                        </>
+                      );
+                    })()}
+                  </svg>
+                </div>
+              )}
+
+              {/* Zero-Regret Reliability Table */}
+              {confPrAll && (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-xs border-collapse font-mono-num">
+                    <thead>
+                      <tr className="border-b border-[var(--border)] bg-[var(--surface-subtle)] text-[var(--muted)] font-sans">
+                        <th className="text-left py-1.5 px-2">Karar Politikası (48s · 1.308 İş)</th>
+                        <th className="text-right py-1.5 px-2">Gerçek CO₂</th>
+                        <th className="text-right py-1.5 px-2">Sıfır-Pişmanlık</th>
+                        <th className="text-right py-1.5 px-2">Zor %20 P99</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[var(--border)]">
+                      {[
+                        ["Standart Nokta Tahmin (P50)", "point_p50", false],
+                        ["CQR-Dengeli (P50 + 0.5·W)", "cqr_balanced", false],
+                        ["CQR-U90 Üst Güven Sınırı", "cqr_u90_conservative", false],
+                        ["CQR-Gated (Sıfır-Pişmanlık Koruması)", "cqr_gated_zero_regret", true],
+                      ].map(([lbl, key, hl]: any) => {
+                        const a = confPrAll[key];
+                        const v = confPrVol?.[key];
+                        return (
+                          <tr key={key} className={cn(hl && "bg-[var(--accent-soft)]/50 font-semibold")}>
+                            <td className="py-1.5 px-2 font-sans text-[var(--ink)]">{lbl}</td>
+                            <td className="py-1.5 px-2 text-right text-[var(--accent)]">-%{a.mean_realized_savings_pct.toFixed(2)}</td>
+                            <td className="py-1.5 px-2 text-right text-[var(--ink)]">%{a.zero_regret_rate_pct.toFixed(2)}</td>
+                            <td className="py-1.5 px-2 text-right text-[var(--wind)]">
+                              {v ? `${v.p99_worst_case_savings_pct.toFixed(2)}%` : `${a.p99_worst_case_savings_pct.toFixed(2)}%`}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+
+              {/* 4-Regime Online ACI Coverage Pills */}
+              {confRegimes && (
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center font-mono-num">
+                  {[
+                    ["İş Günleri", confRegimes["Normal Workdays"]],
+                    ["Hafta Sonu", confRegimes["Weekends"]],
+                    ["Rüzgâr Rampası", confRegimes["High Wind Ramps (Top 15%)"]],
+                    ["29 Ekim Tatili", confRegimes["Public Holidays (29 Ekim)"]],
+                  ].map(([lbl, obj]: any) =>
+                    obj ? (
+                      <div key={lbl} className="rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)]/60 p-2">
+                        <div className="text-[10px] font-sans text-[var(--muted)] truncate">{lbl}</div>
+                        <div className="text-xs font-bold text-[var(--accent)] mt-0.5">ACI %{obj.aci_90_coverage_pct.toFixed(1)}</div>
+                        <div className="text-[10px] text-[var(--muted)]">Statik %{obj.cqr_90_coverage_pct.toFixed(1)}</div>
+                      </div>
+                    ) : null
+                  )}
+                </div>
+              )}
+            </section>
+          )}
+        </div>
+      )}
 
       {/* Row 2: Carbon-Cost Pareto Frontier + 10 MW Turkiye DC ROI */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">

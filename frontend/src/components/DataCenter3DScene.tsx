@@ -1241,7 +1241,18 @@ export function DataCenter3DScene({
       podCPin.subEl.textContent = `${podCKw} kW · 24s Esnek`;
       podCPin.dotEl.style.backgroundColor = podCKw > 30 ? "#0ea5e9" : "#64748b";
 
-      coolPin.subEl.textContent = `${st.coolingHeatKw} kW Isı · ${st.effectiveAmbient.toFixed(1)}°C`;
+      const tAmb = st.effectiveAmbient;
+      const livePue = Math.min(
+        1.32,
+        Math.max(
+          1.07,
+          1.07 +
+            0.0055 * Math.min(14, Math.max(0, tAmb - 18)) +
+            0.0165 * Math.max(0, tAmb - 32) +
+            0.0003 * Math.pow(Math.max(0, tAmb - 34), 2)
+        )
+      );
+      coolPin.subEl.textContent = `PUE ${livePue.toFixed(2)} · ${tAmb.toFixed(1)}°C · Net-0 Su`;
       coolPin.dotEl.style.backgroundColor = "#0284c7";
 
       renderer.render(scene, camera);
