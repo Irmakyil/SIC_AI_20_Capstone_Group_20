@@ -1,7 +1,6 @@
 import * as React from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
-import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { CSS2DObject, CSS2DRenderer } from "three/examples/jsm/renderers/CSS2DRenderer.js";
 import { AnimatePresence, motion } from "motion/react";
@@ -11,11 +10,18 @@ import {
   buildCDUUnit,
   buildCurvedPipe,
   buildDryCoolerUnit,
+  buildFireSuppressionBank,
+  buildSafetyBollard,
+  buildSubstationGuardrail,
   buildSubstationTransformer,
   buildTransmissionPylon,
+  createColdAisleGrateTexture,
   createConcreteWallTexture,
-  createPerforatedMetalTexture,
+  createContactShadowTexture,
+  createOutdoorPadTexture,
+  createRackFaceplateTextures,
   createRaisedFloorTextures,
+  createStudioEnvironment,
 } from "@/lib/datacenter3dAssets";
 import type { RackState, SimulatedRack } from "./DataCenterFloor";
 
@@ -25,11 +31,11 @@ export const CAMERA_PRESETS: Record<
   CameraPresetId,
   { label: string; pos: [number, number, number]; target: [number, number, number] }
 > = {
-  overview: { label: "Genel Kampüs", pos: [0.1, 6.8, 17.6], target: [0.1, 1.35, -0.35] },
-  racks: { label: "NVL72 Salonu", pos: [0.9, 3.3, 6.8], target: [0.85, 1.45, -0.2] },
-  aisle: { label: "Soğuk Koridor", pos: [-4.4, 2.2, 4.4], target: [1.3, 1.35, -0.1] },
-  substation: { label: "Trafo & Şebeke", pos: [-8.6, 4.2, 8.6], target: [-6.8, 1.4, -0.3] },
-  cooling: { label: "CDU & Fanlar", pos: [10.0, 4.4, 8.0], target: [7.0, 1.4, -0.3] },
+  overview: { label: "Genel Kampüs", pos: [-1.8, 6.5, 23.4], target: [-0.05, 1.35, -0.35] },
+  racks: { label: "NVL72 Salonu", pos: [0.45, 2.55, 6.2], target: [0.45, 1.4, -0.35] },
+  aisle: { label: "Soğuk Koridor", pos: [-4.2, 1.95, 4.1], target: [1.2, 1.35, -0.25] },
+  substation: { label: "Trafo & Şebeke", pos: [-8.8, 3.8, 9.4], target: [-6.8, 1.45, -0.35] },
+  cooling: { label: "CDU & Fanlar", pos: [9.2, 3.7, 8.3], target: [6.9, 1.35, -0.35] },
 };
 
 interface DataCenter3DSceneProps {
@@ -61,13 +67,13 @@ interface Rack3DHandle {
 function stateVisuals(state: RackState) {
   switch (state) {
     case "active":
-      return { color: 0x10b981, emissive: 0x10b981, ledIntensity: 1.45, activeFrac: 1.0, label: "AKTİF" };
+      return { color: 0x10b981, emissive: 0x059669, ledIntensity: 1.05, activeFrac: 1.0, label: "AKTİF" };
     case "checkpoint":
-      return { color: 0xf59e0b, emissive: 0xf59e0b, ledIntensity: 1.35, activeFrac: 0.28, label: "CHECKPOINT" };
+      return { color: 0xf59e0b, emissive: 0xd97706, ledIntensity: 0.95, activeFrac: 0.3, label: "CHECKPOINT" };
     case "overload":
-      return { color: 0xef4444, emissive: 0xef4444, ledIntensity: 1.85, activeFrac: 1.0, label: "PİK YÜK!" };
+      return { color: 0xef4444, emissive: 0xdc2626, ledIntensity: 1.4, activeFrac: 1.0, label: "PİK YÜK!" };
     default:
-      return { color: 0x64748b, emissive: 0x334155, ledIntensity: 0.12, activeFrac: 0.1, label: "BEKLEMEDE" };
+      return { color: 0x64748b, emissive: 0x1e293b, ledIntensity: 0.08, activeFrac: 0.1, label: "BEKLEMEDE" };
   }
 }
 
@@ -196,11 +202,10 @@ export function DataCenter3DScene({
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 0.96;
+    renderer.toneMappingExposure = 1.02;
     container.innerHTML = "";
     container.appendChild(renderer.domElement);
 
-    // 3D Spatial Label Overlay Renderer (CSS2DRenderer)
     const labelRenderer = new CSS2DRenderer();
     labelRenderer.setSize(initW, initH);
     labelRenderer.domElement.style.position = "absolute";
@@ -211,299 +216,488 @@ export function DataCenter3DScene({
 
     const scene = new THREE.Scene();
     const isInitDark = liveRef.current.theme === "dark";
-    scene.background = new THREE.Color(isInitDark ? 0x0d1117 : 0xdbe0d8);
-    scene.fog = new THREE.Fog(isInitDark ? 0x0d1117 : 0xdbe0d8, 44, 96);
+    scene.background = new THREE.Color(isInitDark ? 0x0c1017 : 0xd8ddd6);
+    scene.fog = new THREE.Fog(isInitDark ? 0x0c1017 : 0xd8ddd6, 48, 105);
 
-    // REALISTIC IBL ENVIRONMENT MAP (makes brushed steel, copper & glass shine!)
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    const envRT = pmrem.fromScene(new RoomEnvironment(), 0.04);
-    scene.environment = envRT.texture;
-    scene.environmentIntensity = isInitDark ? 0.55 : 0.72;
+    // Custom Architectural Studio Softbox HDRI Environment (Light + Dark cached)
+    const envLight = createStudioEnvironment(renderer, false);
+    const envDark = createStudioEnvironment(renderer, true);
+    scene.environment = isInitDark ? envDark.texture : envLight.texture;
+    scene.environmentIntensity = isInitDark ? 0.85 : 0.92;
 
-    const camera = new THREE.PerspectiveCamera(34, initW / initH, 0.1, 140);
+    const camera = new THREE.PerspectiveCamera(32, initW / initH, 0.1, 160);
     camera.position.set(...CAMERA_PRESETS.overview.pos);
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.dampingFactor = 0.06;
     controls.target.set(...CAMERA_PRESETS.overview.target);
-    controls.minDistance = 4.0;
-    controls.maxDistance = 28;
+    controls.minDistance = 3.5;
+    controls.maxDistance = 30;
     controls.maxPolarAngle = Math.PI / 2 - 0.05;
     controls.addEventListener("start", () => {
       targetCamRef.current.lerping = false;
     });
 
     // =========================================================================
-    // LIGHTING: Crisp Studio Hemisphere + Moving Diurnal Sun + Rim (Zero Washout)
+    // LIGHTING: Calibrated Architectural Studio 3-Point + Diurnal Sun Shadows
     // =========================================================================
-    const hemiLight = new THREE.HemisphereLight(0xf8fafc, 0x8d959e, 0.52);
+    const hemiLight = new THREE.HemisphereLight(0xf8fafc, 0x7c848e, 0.48);
     scene.add(hemiLight);
 
-    const sunLight = new THREE.DirectionalLight(0xfff5e4, 1.38);
-    sunLight.position.set(8, 14, 11);
+    const sunLight = new THREE.DirectionalLight(0xfff5e4, 1.55);
+    sunLight.position.set(9, 15, 11);
     sunLight.castShadow = true;
     sunLight.shadow.mapSize.set(2048, 2048);
     sunLight.shadow.camera.near = 2;
-    sunLight.shadow.camera.far = 46;
-    sunLight.shadow.camera.left = -15;
-    sunLight.shadow.camera.right = 15;
-    sunLight.shadow.camera.top = 11;
-    sunLight.shadow.camera.bottom = -11;
-    sunLight.shadow.bias = -0.0004;
+    sunLight.shadow.camera.far = 48;
+    sunLight.shadow.camera.left = -14;
+    sunLight.shadow.camera.right = 14;
+    sunLight.shadow.camera.top = 10;
+    sunLight.shadow.camera.bottom = -10;
+    sunLight.shadow.bias = -0.00035;
     sunLight.shadow.normalBias = 0.02;
     scene.add(sunLight);
 
-    const fillLight = new THREE.DirectionalLight(0xbfdbfe, 0.38);
-    fillLight.position.set(-12, 8, 6);
-    scene.add(fillLight);
+    const rimLight = new THREE.DirectionalLight(0xc7e0ff, 0.42);
+    rimLight.position.set(-12, 7, 5);
+    scene.add(rimLight);
 
     // =========================================================================
-    // 1. ARCHITECTURAL STUDIO FLOOR, CONCRETE CUTAWAY WALL & ROOF TRUSSES
+    // PROCEDURAL PBR TEXTURES (ZERO EXTERNAL ASSETS, 100% OFFLINE)
     // =========================================================================
     const floorTexLight = createRaisedFloorTextures(false);
     const floorTexDark = createRaisedFloorTextures(true);
     const wallTexLight = createConcreteWallTexture(false);
     const wallTexDark = createConcreteWallTexture(true);
-    const perfTex = createPerforatedMetalTexture();
+    const padTexLight = createOutdoorPadTexture(false);
+    const padTexDark = createOutdoorPadTexture(true);
+    const grateTex = createColdAisleGrateTexture();
+    const contactTex = createContactShadowTexture();
 
-    // Infinite seamless studio ground (darker warm stone so the facility pops!)
+    const nvl72Face = createRackFaceplateTextures("nvl72");
+    const hgxFace = createRackFaceplateTextures("hgx");
+    const batchFace = createRackFaceplateTextures("batch");
+
+    const addContactShadow = (x: number, z: number, sx: number, sz: number, y = 0.006) => {
+      const m = new THREE.Mesh(
+        new THREE.PlaneGeometry(sx, sz),
+        new THREE.MeshBasicMaterial({
+          map: contactTex,
+          transparent: true,
+          depthWrite: false,
+          opacity: 0.72,
+        })
+      );
+      m.rotation.x = -Math.PI / 2;
+      m.position.set(x, y, z);
+      scene.add(m);
+    };
+
+    // =========================================================================
+    // 1. ARCHITECTURAL GROUND: OUTDOOR YARDS vs. INDOOR RAISED-FLOOR AI HALL
+    // =========================================================================
     const studioGroundMat = new THREE.MeshStandardMaterial({
-      color: isInitDark ? 0x0f141c : 0xcbd0c8,
+      color: isInitDark ? 0x0e131b : 0xc6cbc3,
       roughness: 0.92,
       metalness: 0.0,
     });
-    const studioGround = new THREE.Mesh(new THREE.PlaneGeometry(140, 140), studioGroundMat);
+    const studioGround = new THREE.Mesh(new THREE.PlaneGeometry(160, 160), studioGroundMat);
     studioGround.rotation.x = -Math.PI / 2;
     studioGround.position.y = -0.52;
     studioGround.receiveShadow = true;
     scene.add(studioGround);
 
-    // Heavy Structural Concrete Foundation Slab
-    const slabMat = new THREE.MeshStandardMaterial({
-      color: isInitDark ? 0x1a202b : 0xaeb3aa,
-      roughness: 0.88,
-      metalness: 0.05,
+    // Continuous Concrete Foundation Sub-Slab + Architectural Asphalt Apron Frame
+    const asphaltMat = new THREE.MeshStandardMaterial({
+      color: isInitDark ? 0x111722 : 0x8f968e,
+      roughness: 0.94,
+      metalness: 0.02,
     });
-    const baseSlab = new THREE.Mesh(new RoundedBoxGeometry(20.6, 0.16, 7.6, 2, 0.03), slabMat);
-    baseSlab.position.set(0.2, -0.44, -0.2);
+    const asphaltApron = new THREE.Mesh(new RoundedBoxGeometry(22.4, 0.08, 10.6, 2, 0.03), asphaltMat);
+    asphaltApron.position.set(0.0, -0.49, -0.25);
+    asphaltApron.receiveShadow = true;
+    scene.add(asphaltApron);
+
+    const slabMat = new THREE.MeshStandardMaterial({
+      color: isInitDark ? 0x1a2230 : 0xa5aba2,
+      roughness: 0.88,
+      metalness: 0.04,
+    });
+    const baseSlab = new THREE.Mesh(new RoundedBoxGeometry(19.8, 0.16, 7.6, 2, 0.03), slabMat);
+    baseSlab.position.set(0.0, -0.44, -0.2);
     baseSlab.receiveShadow = true;
     scene.add(baseSlab);
 
-    // Anti-Static Raised Access-Floor Deck (recessed at front Z to expose liquid plenum!)
+    // Recessed Dark Concrete Cutaway Pipe Service Trench along Front Plenum
+    const trenchMat = new THREE.MeshStandardMaterial({
+      color: isInitDark ? 0x0b0f17 : 0x4b535e,
+      roughness: 0.9,
+      metalness: 0.05,
+    });
+    const frontTrench = new THREE.Mesh(new THREE.BoxGeometry(11.1, 0.08, 0.72), trenchMat);
+    frontTrench.position.set(0.85, -0.34, 2.78);
+    frontTrench.receiveShadow = true;
+    scene.add(frontTrench);
+
+    // LEFT & RIGHT OUTDOOR CONCRETE EQUIPMENT PADS (Substation Yard & Cooling Yard)
+    const outdoorPadMat = new THREE.MeshStandardMaterial({
+      map: isInitDark ? padTexDark : padTexLight,
+      roughness: 0.88,
+      metalness: 0.05,
+    });
+    const leftPad = new THREE.Mesh(new RoundedBoxGeometry(4.7, 0.38, 6.3, 2, 0.03), outdoorPadMat);
+    leftPad.position.set(-7.15, -0.19, -0.65);
+    leftPad.receiveShadow = true;
+    scene.add(leftPad);
+
+    const rightPad = new THREE.Mesh(new RoundedBoxGeometry(4.7, 0.38, 6.3, 2, 0.03), outdoorPadMat);
+    rightPad.position.set(7.15, -0.19, -0.65);
+    rightPad.receiveShadow = true;
+    scene.add(rightPad);
+
+    // Yellow Steel Safety Bollards framing Outdoor Equipment Yards
+    [
+      [-9.2, 2.1],
+      [-5.1, 2.1],
+      [5.1, 2.1],
+      [9.2, 2.1],
+    ].forEach(([bx, bz]) => {
+      const bollard = buildSafetyBollard();
+      bollard.position.set(bx, 0, bz);
+      scene.add(bollard);
+      addContactShadow(bx, bz, 0.36, 0.36);
+    });
+
+    // CENTER INDOOR RAISED ACCESS-FLOOR DECK (Anti-Static 600mm Tiles)
     const raisedFloorMat = new THREE.MeshStandardMaterial({
       map: isInitDark ? floorTexDark.map : floorTexLight.map,
       bumpMap: isInitDark ? floorTexDark.bumpMap : floorTexLight.bumpMap,
-      bumpScale: 0.015,
-      roughness: 0.52,
-      metalness: 0.12,
+      roughnessMap: isInitDark ? floorTexDark.roughnessMap : floorTexLight.roughnessMap,
+      bumpScale: 0.018,
+      roughness: 0.48,
+      metalness: 0.16,
     });
-    const raisedDeck = new THREE.Mesh(new RoundedBoxGeometry(20.4, 0.09, 6.4, 2, 0.02), raisedFloorMat);
-    raisedDeck.position.set(0.2, -0.045, -0.65);
+    const raisedDeck = new THREE.Mesh(new RoundedBoxGeometry(9.65, 0.09, 6.3, 2, 0.02), raisedFloorMat);
+    raisedDeck.position.set(0.0, -0.045, -0.65);
     raisedDeck.receiveShadow = true;
     raisedDeck.castShadow = true;
     scene.add(raisedDeck);
 
-    // Underfloor Pedestal Support Posts visible in Front Cutaway Plenum
-    const pedestalMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.35, metalness: 0.8 });
-    for (let px = -9.2; px <= 9.6; px += 2.35) {
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.36, 8), pedestalMat);
-      post.position.set(px, -0.22, 2.48);
+    // Perforated Cold-Aisle Floor Airflow Grate Strip right in front of the 8 Racks!
+    const grateStrip = new THREE.Mesh(
+      new THREE.PlaneGeometry(8.9, 0.85),
+      new THREE.MeshStandardMaterial({
+        map: grateTex.map,
+        bumpMap: grateTex.bumpMap,
+        bumpScale: 0.02,
+        roughness: 0.4,
+        metalness: 0.65,
+      })
+    );
+    grateStrip.rotation.x = -Math.PI / 2;
+    grateStrip.position.set(0.0, 0.005, 0.92);
+    grateStrip.receiveShadow = true;
+    scene.add(grateStrip);
+
+    // Steel Raised-Floor Support Pedestals + Translucent Cutaway Acrylic Front Edge
+    const pedestalMat = new THREE.MeshStandardMaterial({ color: 0x8b95a5, roughness: 0.32, metalness: 0.82 });
+    for (let px = -4.5; px <= 4.5; px += 1.5) {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.36, 8), pedestalMat);
+      post.position.set(px, -0.22, 2.42);
       scene.add(post);
     }
 
-    // Architectural Cutaway Glass Front Skirt along Raised-Floor Plenum
     const plenumGlass = new THREE.Mesh(
-      new THREE.BoxGeometry(20.4, 0.38, 0.04),
+      new THREE.BoxGeometry(9.65, 0.38, 0.035),
       new THREE.MeshPhysicalMaterial({
         color: 0xcbd5e1,
         transparent: true,
-        opacity: 0.18,
+        opacity: 0.16,
         roughness: 0.06,
-        metalness: 0.08,
-        transmission: 0.25,
+        metalness: 0.1,
       })
     );
-    plenumGlass.position.set(0.2, -0.19, 3.15);
+    plenumGlass.position.set(0.0, -0.19, 3.12);
     scene.add(plenumGlass);
 
-    // Architectural Board-Formed Concrete Back Cutaway Wall (behind Server Hall)
+    // Architectural Board-Formed Concrete Cutaway Shell (Back Wall + Left/Right Partition Walls!)
     const backWallMat = new THREE.MeshStandardMaterial({
-      map: isInitDark ? wallTexDark : wallTexLight,
-      roughness: 0.85,
+      map: isInitDark ? wallTexDark.map : wallTexLight.map,
+      bumpMap: isInitDark ? wallTexDark.bumpMap : wallTexLight.bumpMap,
+      bumpScale: 0.02,
+      roughness: 0.84,
       metalness: 0.05,
     });
-    const backWall = new THREE.Mesh(new RoundedBoxGeometry(11.6, 4.35, 0.26, 2, 0.03), backWallMat);
-    backWall.position.set(0.5, 2.15, -3.55);
+    const backWall = new THREE.Mesh(new RoundedBoxGeometry(9.9, 4.35, 0.28, 2, 0.03), backWallMat);
+    backWall.position.set(0.0, 2.15, -3.55);
     backWall.receiveShadow = true;
     backWall.castShadow = true;
     scene.add(backWall);
 
-    // Architectural Structural Steel I-Beam Columns & Overhead Roof Trusses
-    const steelBeamMat = new THREE.MeshStandardMaterial({
-      color: 0x475569,
-      roughness: 0.35,
-      metalness: 0.78,
+    // Partial Left & Right Architectural Cutaway Partition Walls (Separating Indoor Hall from Outdoor Yards!)
+    const wallSleeveMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.25, metalness: 0.88 });
+    [-4.82, 4.82].forEach((wx) => {
+      const sideWall = new THREE.Mesh(new RoundedBoxGeometry(0.24, 4.35, 3.8, 2, 0.03), backWallMat);
+      sideWall.position.set(wx, 2.15, -1.78);
+      sideWall.castShadow = true;
+      sideWall.receiveShadow = true;
+      scene.add(sideWall);
     });
-    [-4.8, -1.2, 2.6, 5.7].forEach((bx) => {
+
+    // Stainless Steel Wall Penetration Flange Collar where 400V Busway enters Hall
+    const busWallCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.32, 18), wallSleeveMat);
+    busWallCollar.rotation.z = Math.PI / 2;
+    busWallCollar.position.set(-4.82, 3.42, -0.35);
+    scene.add(busWallCollar);
+
+    // Tier-3 Interior FM-200 Clean-Agent Fire Suppression Cylinder Bank + Wall EPO Panel
+    const fireBank = buildFireSuppressionBank();
+    fireBank.position.set(4.32, 0, -2.55);
+    scene.add(fireBank);
+    addContactShadow(4.32, -2.55, 0.9, 0.65);
+
+    const epoBox = new THREE.Mesh(
+      new RoundedBoxGeometry(0.42, 0.56, 0.14, 2, 0.02),
+      new THREE.MeshStandardMaterial({ color: 0xdbe2ea, roughness: 0.35, metalness: 0.6 })
+    );
+    epoBox.position.set(-4.0, 1.75, -3.35);
+    scene.add(epoBox);
+    const epoBtn = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.045, 0.045, 0.05, 14),
+      new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.3 })
+    );
+    epoBtn.rotation.x = Math.PI / 2;
+    epoBtn.position.set(-4.0, 1.75, -3.27);
+    scene.add(epoBtn);
+
+    // Structural Steel I-Beam Columns, Overhead Roof Trusses & Cutaway Roof Fascia
+    const steelBeamMat = new THREE.MeshStandardMaterial({ color: 0x3b4452, roughness: 0.32, metalness: 0.8 });
+    [-4.55, -1.5, 1.5, 4.55].forEach((bx) => {
       const col = new THREE.Mesh(new THREE.BoxGeometry(0.18, 4.3, 0.22), steelBeamMat);
       col.position.set(bx, 2.15, -3.32);
       col.castShadow = true;
       scene.add(col);
 
-      // Cantilevered Cutaway Roof Beam extending forward over the racks
-      const truss = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.18, 5.2), steelBeamMat);
-      truss.position.set(bx, 4.24, -0.82);
+      const truss = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.18, 5.1), steelBeamMat);
+      truss.position.set(bx, 4.24, -0.9);
       truss.castShadow = true;
       scene.add(truss);
     });
 
-    // Overhead Architectural Linear LED Light Fixtures suspended from trusses
+    // Partial Cutaway Architectural Roof Deck Overhang (back half only so top stays open to inspect!)
+    const roofDeck = new THREE.Mesh(
+      new RoundedBoxGeometry(9.9, 0.12, 2.5, 2, 0.02),
+      new THREE.MeshStandardMaterial({ color: 0x2f3744, roughness: 0.45, metalness: 0.7 })
+    );
+    roofDeck.position.set(0.0, 4.36, -2.42);
+    roofDeck.castShadow = true;
+    scene.add(roofDeck);
+
+    // Overhead Linear Architectural Ceiling LED Light Bars
     const ceilingLightMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
       emissive: 0xf8fafc,
-      emissiveIntensity: 1.05,
-      roughness: 0.2,
+      emissiveIntensity: 0.9,
+      roughness: 0.15,
     });
-    [-2.7, 0.9, 4.0].forEach((lx) => {
-      const housing = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.06, 0.14), steelBeamMat);
-      housing.position.set(lx, 4.12, 0.65);
+    [-2.8, 0.0, 2.8].forEach((lx) => {
+      const housing = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.06, 0.12), steelBeamMat);
+      housing.position.set(lx, 4.12, 0.6);
       scene.add(housing);
-      const diffuser = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.03, 0.1), ceilingLightMat);
-      diffuser.position.set(lx, 4.08, 0.65);
+      const diffuser = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.025, 0.08), ceilingLightMat);
+      diffuser.position.set(lx, 4.085, 0.6);
       scene.add(diffuser);
     });
 
-    // Translucent Glass Cold-Aisle Containment Canopy & Side Partitions framing the Server Pods
+    // Overhead Galvanized Fiber-Optic Cable Ladder Tray with Yellow & Aqua Fiber Bundles!
+    const ladderY = 3.06;
+    const ladderMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.35, metalness: 0.82 });
+    [-0.18, 0.18].forEach((dz) => {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(8.9, 0.04, 0.03), ladderMat);
+      rail.position.set(0.0, ladderY, 0.42 + dz);
+      scene.add(rail);
+    });
+    for (let rx = -4.3; rx <= 4.3; rx += 0.45) {
+      const rung = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.025, 0.36), ladderMat);
+      rung.position.set(rx, ladderY, 0.42);
+      scene.add(rung);
+    }
+    // Authentic Yellow (SMF) & Cyan (OM4) Optical Fiber Bundles resting in Cable Ladder!
+    const smfFiber = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.028, 0.028, 8.7, 8),
+      new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.45 })
+    );
+    smfFiber.rotation.z = Math.PI / 2;
+    smfFiber.position.set(0.0, ladderY + 0.035, 0.34);
+    scene.add(smfFiber);
+
+    const om4Fiber = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.028, 0.028, 8.7, 8),
+      new THREE.MeshStandardMaterial({ color: 0x06b6d4, roughness: 0.45 })
+    );
+    om4Fiber.rotation.z = Math.PI / 2;
+    om4Fiber.position.set(0.0, ladderY + 0.035, 0.49);
+    scene.add(om4Fiber);
+
+    // Glass Cold-Aisle Containment Enclosure (Brushed Aluminum Frame + Glass Side/Top Panes)
     const containmentGlassMat = new THREE.MeshPhysicalMaterial({
       color: 0xdbeafe,
       transparent: true,
-      opacity: 0.14,
-      roughness: 0.05,
+      opacity: 0.13,
+      roughness: 0.04,
       metalness: 0.1,
     });
-    const aluFrameMat = new THREE.MeshStandardMaterial({
-      color: 0xcbd5e1,
-      roughness: 0.26,
-      metalness: 0.88,
-    });
-    const canopyGlass = new THREE.Mesh(new THREE.BoxGeometry(9.6, 0.04, 1.65), containmentGlassMat);
-    canopyGlass.position.set(0.45, 2.92, 1.15);
+    const aluFrameMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.24, metalness: 0.88 });
+    const canopyGlass = new THREE.Mesh(new THREE.BoxGeometry(8.9, 0.035, 1.5), containmentGlassMat);
+    canopyGlass.position.set(0.0, 2.9, 1.1);
     scene.add(canopyGlass);
 
-    // Aluminum containment rails
-    [-4.35, 5.25].forEach((cx) => {
-      const post = new THREE.Mesh(new THREE.BoxGeometry(0.06, 2.92, 0.06), aluFrameMat);
-      post.position.set(cx, 1.46, 1.95);
+    [-4.46, 4.46].forEach((cx) => {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.06, 2.9, 0.06), aluFrameMat);
+      post.position.set(cx, 1.45, 1.84);
       scene.add(post);
-      const sidePane = new THREE.Mesh(new THREE.BoxGeometry(0.03, 2.86, 1.6), containmentGlassMat);
-      sidePane.position.set(cx, 1.45, 1.15);
+      const sidePane = new THREE.Mesh(new THREE.BoxGeometry(0.025, 2.86, 1.48), containmentGlassMat);
+      sidePane.position.set(cx, 1.44, 1.1);
       scene.add(sidePane);
     });
-    const topRail = new THREE.Mesh(new THREE.BoxGeometry(9.68, 0.06, 0.06), aluFrameMat);
-    topRail.position.set(0.45, 2.92, 1.95);
-    scene.add(topRail);
+    const topFrontRail = new THREE.Mesh(new THREE.BoxGeometry(8.98, 0.06, 0.06), aluFrameMat);
+    topFrontRail.position.set(0.0, 2.9, 1.84);
+    scene.add(topFrontRail);
 
-    // Subtle Pod Zone Accent Trim Bars flush with floor
+    // Subtle Flush Pod Floor Identification Trim Strips
     const addZoneTrim = (x: number, w: number, hex: number) => {
       const trim = new THREE.Mesh(
-        new THREE.BoxGeometry(w, 0.015, 0.08),
-        new THREE.MeshStandardMaterial({ color: hex, roughness: 0.4, metalness: 0.3 })
+        new THREE.BoxGeometry(w, 0.014, 0.065),
+        new THREE.MeshStandardMaterial({ color: hex, roughness: 0.35, metalness: 0.35 })
       );
-      trim.position.set(x, 0.008, 0.72);
+      trim.position.set(x, 0.008, 0.48);
       scene.add(trim);
     };
-    addZoneTrim(-2.65, 3.15, 0x64748b); // Pod A
-    addZoneTrim(0.85, 3.4, 0x059669);   // Pod B NVL72
-    addZoneTrim(3.95, 2.05, 0x0284c7);  // Pod C
+    addZoneTrim(-2.85, 2.7, 0x64748b); // Pod A
+    addZoneTrim(0.45, 3.05, 0x059669); // Pod B NVL72
+    addZoneTrim(3.35, 1.8, 0x0284c7);  // Pod C
 
     // =========================================================================
-    // 2. LEFT SUBSTATION YARD: LATTICE PYLON + CATENARY CABLES + TRANSFORMER
+    // 2. LEFT OUTDOOR SUBSTATION: LATTICE PYLON + GUARDRAIL + TRANSFORMER
     // =========================================================================
+    const substationFence = buildSubstationGuardrail();
+    scene.add(substationFence);
+
     const pylon = buildTransmissionPylon();
-    pylon.position.set(-9.0, 0, -0.35);
+    pylon.position.set(-8.6, 0, -0.35);
     scene.add(pylon);
+    addContactShadow(-8.6, -0.35, 1.6, 1.6);
 
     const substation = buildSubstationTransformer();
-    substation.group.position.set(-6.5, 0, -0.35);
+    substation.group.position.set(-6.35, 0, -0.35);
     scene.add(substation.group);
+    addContactShadow(-6.35, -0.35, 2.8, 2.6);
 
-    // 3 Sagging Catenary High-Voltage Conductors from Pylon Insulators to Transformer Bushings
-    const hvCableMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.4, metalness: 0.7 });
+    const hvCableMat = new THREE.MeshStandardMaterial({ color: 0x2b3340, roughness: 0.38, metalness: 0.72 });
     substation.bushingTips.forEach((tip, idx) => {
-      const start = new THREE.Vector3(-9.0, 3.24, -0.35 + (idx - 1) * 0.85);
-      const end = tip.clone().add(new THREE.Vector3(-6.5, 0, -0.35));
+      const start = new THREE.Vector3(-8.6, 3.22, -0.35 + (idx - 1) * 0.8);
+      const end = tip.clone().add(new THREE.Vector3(-6.35, 0, -0.35));
       const mid = start.clone().lerp(end, 0.5);
-      mid.y -= 0.38;
-      const { mesh } = buildCurvedPipe([start, mid, end], 0.022, hvCableMat, 20);
-      scene.add(mesh);
+      mid.y -= 0.35;
+      const { group } = buildCurvedPipe([start, mid, end], 0.02, hvCableMat, 20, false);
+      scene.add(group);
     });
 
     // =========================================================================
-    // 3. OVERHEAD 400V COPPER/ALUMINUM BUSWAY + LUMINOUS ENERGY FLOW BEADS
+    // 3. OVERHEAD 400V FLANGED ALUMINUM/COPPER BUSWAY + SLEEK FLOW PULSES
     // =========================================================================
-    const buswayY = 3.45;
+    const buswayY = 3.42;
     const buswayMat = new THREE.MeshStandardMaterial({
-      color: 0x10b981,
-      emissive: 0x059669,
-      emissiveIntensity: 0.75,
+      color: 0x059669,
+      emissive: 0x047857,
+      emissiveIntensity: 0.45,
       roughness: 0.25,
-      metalness: 0.72,
+      metalness: 0.75,
     });
-    const buswayPoints = [
-      new THREE.Vector3(-5.55, 2.15, -0.35),
-      new THREE.Vector3(-5.55, buswayY, -0.35),
-      new THREE.Vector3(-4.5, buswayY, -0.35),
-      new THREE.Vector3(4.5, buswayY, -0.35),
-    ];
-    const buswayPipe = buildCurvedPipe(buswayPoints, 0.075, buswayMat, 48);
-    scene.add(buswayPipe.mesh);
+    const buswayPipe = buildCurvedPipe(
+      [
+        new THREE.Vector3(-5.47, 2.15, -0.35),
+        new THREE.Vector3(-5.47, buswayY, -0.35),
+        new THREE.Vector3(-4.5, buswayY, -0.35),
+        new THREE.Vector3(3.9, buswayY, -0.35),
+      ],
+      0.068,
+      buswayMat,
+      48,
+      true
+    );
+    scene.add(buswayPipe.group);
 
-    // Structural aluminum busway carrier rail above conductor
-    const busCarrier = new THREE.Mesh(new THREE.BoxGeometry(10.1, 0.09, 0.22), aluFrameMat);
-    busCarrier.position.set(-0.35, buswayY + 0.1, -0.35);
+    const busCarrier = new THREE.Mesh(new THREE.BoxGeometry(8.9, 0.08, 0.22), aluFrameMat);
+    busCarrier.position.set(-0.2, buswayY + 0.1, -0.35);
     busCarrier.castShadow = true;
     scene.add(busCarrier);
 
-    // Flowing Glowing Energy Pulse Tracers along Overhead Busway Curve
-    const powerBeadMat = new THREE.MeshStandardMaterial({
+    // Sleek Elongated Energy Pulse Capsules gliding cleanly along busway (NOT cartoon balls!)
+    const powerPulseMat = new THREE.MeshStandardMaterial({
       color: 0x34d399,
       emissive: 0x10b981,
-      emissiveIntensity: 1.8,
-      roughness: 0.1,
+      emissiveIntensity: 1.35,
+      roughness: 0.15,
     });
-    const powerBeads: THREE.Mesh[] = [];
-    for (let i = 0; i < 14; i++) {
-      const bead = new THREE.Mesh(new THREE.SphereGeometry(0.068, 10, 10), powerBeadMat);
-      scene.add(bead);
-      powerBeads.push(bead);
+    const pulseGeom = new THREE.CapsuleGeometry(0.034, 0.26, 6, 10);
+    pulseGeom.rotateZ(Math.PI / 2);
+    const powerPulses: THREE.Mesh[] = [];
+    for (let i = 0; i < 9; i++) {
+      const p = new THREE.Mesh(pulseGeom, powerPulseMat);
+      scene.add(p);
+      powerPulses.push(p);
     }
 
     // =========================================================================
-    // 4. 8 HIGH-DETAIL 3D 42U AI SERVER RACKS (PERFORATED STEEL + NVLINK SPINE)
+    // 4. 8 PHOTOREALISTIC 3D 42U RACKS WITH 512x1024 PBR FACEPLATES
     // =========================================================================
-    const rackLayout: Record<string, { x: number; h: number; w: number; d: number; isNvl72: boolean }> = {
-      "A-01": { x: -3.65, h: 2.38, w: 0.78, d: 1.32, isNvl72: false },
-      "A-02": { x: -2.65, h: 2.38, w: 0.78, d: 1.32, isNvl72: false },
-      "A-03": { x: -1.65, h: 2.38, w: 0.78, d: 1.32, isNvl72: false },
-      "B-01": { x: -0.25, h: 2.72, w: 0.9, d: 1.44, isNvl72: true },
-      "B-02": { x: 0.85, h: 2.72, w: 0.9, d: 1.44, isNvl72: true },
-      "B-03": { x: 1.95, h: 2.72, w: 0.9, d: 1.44, isNvl72: true },
-      "C-01": { x: 3.4, h: 2.38, w: 0.78, d: 1.32, isNvl72: false },
-      "C-02": { x: 4.4, h: 2.38, w: 0.78, d: 1.32, isNvl72: false },
+    const rackLayout: Record<
+      string,
+      { x: number; h: number; w: number; d: number; variant: "nvl72" | "hgx" | "batch" }
+    > = {
+      "A-01": { x: -3.72, h: 2.38, w: 0.76, d: 1.3, variant: "hgx" },
+      "A-02": { x: -2.85, h: 2.38, w: 0.76, d: 1.3, variant: "hgx" },
+      "A-03": { x: -1.98, h: 2.38, w: 0.76, d: 1.3, variant: "hgx" },
+      "B-01": { x: -0.55, h: 2.72, w: 0.88, d: 1.44, variant: "nvl72" },
+      "B-02": { x: 0.45, h: 2.72, w: 0.88, d: 1.44, variant: "nvl72" },
+      "B-03": { x: 1.45, h: 2.72, w: 0.88, d: 1.44, variant: "nvl72" },
+      "C-01": { x: 2.9, h: 2.38, w: 0.76, d: 1.3, variant: "batch" },
+      "C-02": { x: 3.78, h: 2.38, w: 0.76, d: 1.3, variant: "batch" },
     };
 
-    const rackBodyMat = new THREE.MeshStandardMaterial({
-      color: 0x262e3a,
-      map: perfTex.map,
-      bumpMap: perfTex.bumpMap,
-      bumpScale: 0.012,
-      roughness: 0.38,
-      metalness: 0.68,
+    const chassisSideMat = new THREE.MeshStandardMaterial({
+      color: 0x222934,
+      roughness: 0.34,
+      metalness: 0.74,
     });
-    const darkInteriorMat = new THREE.MeshStandardMaterial({ color: 0x10151e, roughness: 0.7, metalness: 0.35 });
-    const copperMat = new THREE.MeshStandardMaterial({ color: 0xc97d42, roughness: 0.24, metalness: 0.92 });
-    const trayChassisMat = new THREE.MeshStandardMaterial({ color: 0x374151, roughness: 0.32, metalness: 0.78 });
+    const faceMats = {
+      nvl72: new THREE.MeshStandardMaterial({
+        map: nvl72Face.map,
+        bumpMap: nvl72Face.bumpMap,
+        roughnessMap: nvl72Face.roughnessMap,
+        bumpScale: 0.018,
+        roughness: 0.55,
+        metalness: 0.55,
+      }),
+      hgx: new THREE.MeshStandardMaterial({
+        map: hgxFace.map,
+        bumpMap: hgxFace.bumpMap,
+        roughnessMap: hgxFace.roughnessMap,
+        bumpScale: 0.016,
+        roughness: 0.55,
+        metalness: 0.55,
+      }),
+      batch: new THREE.MeshStandardMaterial({
+        map: batchFace.map,
+        bumpMap: batchFace.bumpMap,
+        roughnessMap: batchFace.roughnessMap,
+        bumpScale: 0.016,
+        roughness: 0.55,
+        metalness: 0.55,
+      }),
+    };
 
     const rackHandles: Rack3DHandle[] = [];
     const hitMeshes: THREE.Mesh[] = [];
@@ -513,172 +707,146 @@ export function DataCenter3DScene({
       g.position.set(cfg.x, 0, -0.35);
       scene.add(g);
 
-      // Chamfered 42U Brushed Steel Cabinet Shell
-      const body = new THREE.Mesh(new RoundedBoxGeometry(cfg.w, cfg.h, cfg.d, 3, 0.035), rackBodyMat);
+      // Grounded Contact AO Shadow right under each 1.5-ton cabinet!
+      addContactShadow(cfg.x, -0.35, cfg.w + 0.38, cfg.d + 0.38);
+
+      // Chamfered 42U Brushed Titanium Cabinet Shell
+      const body = new THREE.Mesh(new RoundedBoxGeometry(cfg.w, cfg.h, cfg.d, 3, 0.032), chassisSideMat);
       body.position.y = cfg.h / 2;
       body.castShadow = true;
       body.receiveShadow = true;
       g.add(body);
 
-      // Brushed Aluminum Front Mounting Rails (Left & Right vertical trim)
-      [-cfg.w / 2 + 0.035, cfg.w / 2 - 0.035].forEach((rx) => {
-        const rail = new THREE.Mesh(new THREE.BoxGeometry(0.04, cfg.h - 0.14, 0.06), aluFrameMat);
-        rail.position.set(rx, cfg.h / 2, cfg.d / 2 - 0.01);
-        g.add(rail);
+      // High-Resolution 512x1024 Procedural CAD Front Faceplate!
+      const faceplate = new THREE.Mesh(
+        new THREE.PlaneGeometry(cfg.w - 0.05, cfg.h - 0.08),
+        faceMats[cfg.variant]
+      );
+      faceplate.position.set(0, cfg.h / 2, cfg.d / 2 + 0.004);
+      g.add(faceplate);
+
+      // Sculpted Brushed-Silver Vertical Bezel Trim Pillars framing the Front Door
+      [-cfg.w / 2 + 0.022, cfg.w / 2 - 0.022].forEach((rx) => {
+        const trim = new THREE.Mesh(new RoundedBoxGeometry(0.036, cfg.h - 0.04, 0.055, 2, 0.008), aluFrameMat);
+        trim.position.set(rx, cfg.h / 2, cfg.d / 2 + 0.012);
+        g.add(trim);
       });
 
-      // Recessed Front Server Bay
-      const bay = new THREE.Mesh(new THREE.BoxGeometry(cfg.w - 0.14, cfg.h - 0.26, 0.08), darkInteriorMat);
-      bay.position.set(0, cfg.h / 2, cfg.d / 2 - 0.015);
-      g.add(bay);
-
-      // Individual 3D Compute Trays (14 on NVL72 with copper NVLink spine, 10 on A/C!)
-      const traySlots = cfg.isNvl72 ? 14 : 10;
+      // Pinpoint Dynamic Micro-LED Indicators aligned to each Server Sled!
+      const ledCount = cfg.variant === "nvl72" ? 12 : 10;
       const trayLedMats: THREE.MeshStandardMaterial[] = [];
-      const usableH = cfg.h - 0.46;
-
-      for (let t = 0; t < traySlots; t++) {
-        const ty = 0.25 + (t / (traySlots - 1)) * usableH;
-
-        // Center Brushed Copper NVLink 5.0 Spine on Pod B NVL72!
-        if (cfg.isNvl72 && (t === 6 || t === 7)) {
-          if (t === 6) {
-            const spineBlock = new THREE.Mesh(new RoundedBoxGeometry(cfg.w - 0.16, 0.2, 0.08, 2, 0.015), copperMat);
-            spineBlock.position.set(0, ty + 0.08, cfg.d / 2 + 0.02);
-            g.add(spineBlock);
-            // Micro copper cable loops flanking spine
-            for (const sx of [-0.22, -0.08, 0.08, 0.22]) {
-              const cableLoop = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.01, 6, 12, Math.PI), copperMat);
-              cableLoop.position.set(sx, ty + 0.08, cfg.d / 2 + 0.055);
-              cableLoop.rotation.y = Math.PI / 2;
-              g.add(cableLoop);
-            }
-          }
-          continue;
+      for (let t = 0; t < ledCount; t++) {
+        // Skip the middle NVLink copper bay on NVL72
+        let yNorm = 0.19 + (t / (ledCount - 1)) * 0.65;
+        if (cfg.variant === "nvl72") {
+          yNorm = t < 6 ? 0.2 + (t / 5) * 0.22 : 0.61 + ((t - 6) / 5) * 0.22;
         }
-
-        // Physical Steel Server Blade Faceplate
-        const blade = new THREE.Mesh(new THREE.BoxGeometry(cfg.w - 0.18, 0.085, 0.05), trayChassisMat);
-        blade.position.set(0, ty, cfg.d / 2 + 0.01);
-        g.add(blade);
-
-        // Silver Quick-Release Handle Ears
-        [-cfg.w / 2 + 0.12, cfg.w / 2 - 0.12].forEach((ex) => {
-          const ear = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.06, 0.03), aluFrameMat);
-          ear.position.set(ex, ty, cfg.d / 2 + 0.035);
-          g.add(ear);
-        });
-
-        // Pinpoint Luminous Status LED Bar (selectively blooms when > 1.0!)
-        const ledMat = new THREE.MeshStandardMaterial({
+        const lm = new THREE.MeshStandardMaterial({
           color: 0x10b981,
-          emissive: 0x10b981,
-          emissiveIntensity: 1.4,
+          emissive: 0x059669,
+          emissiveIntensity: 1.0,
           roughness: 0.15,
         });
-        const led = new THREE.Mesh(new THREE.BoxGeometry(cfg.w - 0.34, 0.022, 0.025), ledMat);
-        led.position.set(0, ty, cfg.d / 2 + 0.036);
+        const led = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.018, 0.016), lm);
+        led.position.set(-cfg.w / 2 + 0.11, yNorm * cfg.h, cfg.d / 2 + 0.014);
         g.add(led);
-        trayLedMats.push(ledMat);
+        trayLedMats.push(lm);
       }
 
-      // Smoked Translucent Glass Front Door Frame + Vertical Stainless Handle
+      // Smoked Translucent Architectural Glass Front Door + Brushed Handle
       const doorGlass = new THREE.Mesh(
-        new THREE.BoxGeometry(cfg.w - 0.06, cfg.h - 0.1, 0.018),
+        new THREE.BoxGeometry(cfg.w - 0.07, cfg.h - 0.1, 0.014),
         new THREE.MeshPhysicalMaterial({
-          color: 0x1e293b,
+          color: 0x0f172a,
           transparent: true,
-          opacity: 0.22,
-          roughness: 0.06,
-          metalness: 0.15,
+          opacity: 0.16,
+          roughness: 0.05,
+          metalness: 0.12,
         })
       );
-      doorGlass.position.set(0, cfg.h / 2, cfg.d / 2 + 0.055);
+      doorGlass.position.set(0, cfg.h / 2, cfg.d / 2 + 0.034);
       g.add(doorGlass);
 
-      const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.42, 8), aluFrameMat);
-      handle.position.set(cfg.w / 2 - 0.07, cfg.h * 0.52, cfg.d / 2 + 0.085);
+      const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.42, 10), aluFrameMat);
+      handle.position.set(cfg.w / 2 - 0.068, cfg.h * 0.52, cfg.d / 2 + 0.058);
       g.add(handle);
 
-      // Roof Status Beacon Bar + Busway Tap-Off Breaker Box
+      // Top Status Light Bar + Overhead Busway Breaker Tap-Off Box
       const beaconMat = new THREE.MeshStandardMaterial({
         color: 0x10b981,
-        emissive: 0x10b981,
-        emissiveIntensity: 1.5,
+        emissive: 0x059669,
+        emissiveIntensity: 1.1,
         roughness: 0.15,
       });
-      const beacon = new THREE.Mesh(new THREE.BoxGeometry(cfg.w - 0.14, 0.045, 0.06), beaconMat);
-      beacon.position.set(0, cfg.h - 0.04, cfg.d / 2 + 0.02);
+      const beacon = new THREE.Mesh(new THREE.BoxGeometry(cfg.w - 0.16, 0.038, 0.045), beaconMat);
+      beacon.position.set(0, cfg.h - 0.03, cfg.d / 2 + 0.016);
       g.add(beacon);
 
-      const tapBox = new THREE.Mesh(new RoundedBoxGeometry(0.24, 0.14, 0.24, 2, 0.02), trayChassisMat);
-      tapBox.position.set(0, buswayY - 0.08, 0);
+      const tapBox = new THREE.Mesh(new RoundedBoxGeometry(0.24, 0.14, 0.24, 2, 0.02), chassisSideMat);
+      tapBox.position.set(0, buswayY - 0.07, 0);
       g.add(tapBox);
 
-      // Overhead Busway Power Drop Cable
+      // Overhead Busway Power Drop Whip
       const dropMat = new THREE.MeshStandardMaterial({
-        color: 0x10b981,
-        emissive: 0x059669,
-        emissiveIntensity: 0.55,
-        roughness: 0.3,
-        metalness: 0.6,
+        color: 0x059669,
+        emissive: 0x047857,
+        emissiveIntensity: 0.45,
+        roughness: 0.28,
+        metalness: 0.65,
       });
-      const dropLen = buswayY - 0.14 - cfg.h;
-      const dropCable = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, dropLen, 10), dropMat);
+      const dropLen = buswayY - 0.13 - cfg.h;
+      const dropCable = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, dropLen, 10), dropMat);
       dropCable.position.set(0, cfg.h + dropLen / 2, 0);
       g.add(dropCable);
 
-      // Rear Vertical Liquid Cooling Manifolds (Curving cleanly into Raised Floor!)
+      // Rear Vertical Stainless Liquid Cooling Risers curving smoothly into Underfloor Plenum
       const coldPipeMat = new THREE.MeshStandardMaterial({
         color: 0x0284c7,
-        emissive: 0x0284c7,
-        emissiveIntensity: 0.35,
         roughness: 0.22,
-        metalness: 0.65,
+        metalness: 0.75,
       });
       const hotPipeMat = new THREE.MeshStandardMaterial({
         color: 0xd97706,
-        emissive: 0xd97706,
-        emissiveIntensity: 0.35,
         roughness: 0.22,
-        metalness: 0.65,
+        metalness: 0.75,
       });
 
       const coldRiser = buildCurvedPipe(
         [
-          new THREE.Vector3(-cfg.w * 0.28, cfg.h - 0.22, -cfg.d / 2 - 0.06),
-          new THREE.Vector3(-cfg.w * 0.28, 0.15, -cfg.d / 2 - 0.06),
-          new THREE.Vector3(-cfg.w * 0.28, -0.22, 0.2),
+          new THREE.Vector3(-cfg.w * 0.28, cfg.h - 0.2, -cfg.d / 2 - 0.05),
+          new THREE.Vector3(-cfg.w * 0.28, 0.16, -cfg.d / 2 - 0.05),
+          new THREE.Vector3(-cfg.w * 0.28, -0.22, 0.25),
         ],
-        0.026,
+        0.024,
         coldPipeMat,
-        16
+        16,
+        false
       );
-      g.add(coldRiser.mesh);
+      g.add(coldRiser.group);
 
       const hotRiser = buildCurvedPipe(
         [
-          new THREE.Vector3(cfg.w * 0.28, cfg.h - 0.22, -cfg.d / 2 - 0.06),
-          new THREE.Vector3(cfg.w * 0.28, 0.15, -cfg.d / 2 - 0.06),
-          new THREE.Vector3(cfg.w * 0.28, -0.22, 0.4),
+          new THREE.Vector3(cfg.w * 0.28, cfg.h - 0.2, -cfg.d / 2 - 0.05),
+          new THREE.Vector3(cfg.w * 0.28, 0.16, -cfg.d / 2 - 0.05),
+          new THREE.Vector3(cfg.w * 0.28, -0.22, 0.45),
         ],
-        0.026,
+        0.024,
         hotPipeMat,
-        16
+        16,
+        false
       );
-      g.add(hotRiser.mesh);
+      g.add(hotRiser.group);
 
-      // Crisp Floor Selection Bracket Ring
+      // Selection Floor Halo Ring
       const ringMat = new THREE.MeshBasicMaterial({ color: 0x0f172a, transparent: true, opacity: 0 });
-      const ring = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.72, 4), ringMat);
+      const ring = new THREE.Mesh(new THREE.RingGeometry(0.56, 0.65, 4), ringMat);
       ring.rotation.x = -Math.PI / 2;
       ring.rotation.z = Math.PI / 4;
-      ring.position.y = 0.022;
+      ring.position.y = 0.02;
       g.add(ring);
 
-      // Invisible Raycast Hit Box
       const hitBox = new THREE.Mesh(
-        new THREE.BoxGeometry(cfg.w + 0.14, cfg.h + 0.1, cfg.d + 0.16),
+        new THREE.BoxGeometry(cfg.w + 0.12, cfg.h + 0.1, cfg.d + 0.16),
         new THREE.MeshBasicMaterial({ visible: false })
       );
       hitBox.position.y = cfg.h / 2;
@@ -699,113 +867,140 @@ export function DataCenter3DScene({
     });
 
     // =========================================================================
-    // 5. UNDERFLOOR CURVED LIQUID COOLING MANIFOLDS + FLOW TRACERS
+    // 5. UNDERFLOOR FLANGED LIQUID COOLING HEADERS + SUBTLE SIGHT-GLASS FLOW
     // =========================================================================
     const mainColdMat = new THREE.MeshStandardMaterial({
       color: 0x0284c7,
       roughness: 0.22,
-      metalness: 0.65,
+      metalness: 0.72,
       transparent: true,
-      opacity: 0.85,
+      opacity: 0.82,
     });
     const mainHotMat = new THREE.MeshStandardMaterial({
       color: 0xd97706,
       roughness: 0.22,
-      metalness: 0.65,
+      metalness: 0.72,
       transparent: true,
-      opacity: 0.85,
+      opacity: 0.82,
     });
+
+    // Clean 90° Engineered Drop from CDU Flanged Pumps -> Deck Penetration Collars -> Underfloor Trench!
+    const deckCollarMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.25, metalness: 0.88 });
+    [5.56, 6.24].forEach((cx) => {
+      const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.135, 0.055, 18), deckCollarMat);
+      collar.position.set(cx, 0.025, 0.96);
+      scene.add(collar);
+    });
+
+    // Galvanized C-Channel Pipe-Support Saddles along Cutaway Plenum Trench
+    for (let sx = -3.8; sx <= 5.2; sx += 1.8) {
+      const saddle = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.16, 0.52), pedestalMat);
+      saddle.position.set(sx, -0.28, 2.78);
+      scene.add(saddle);
+    }
 
     const coldMainPipe = buildCurvedPipe(
       [
-        new THREE.Vector3(6.0, 0.3, 0.4),
-        new THREE.Vector3(6.0, -0.24, 2.7),
-        new THREE.Vector3(-4.0, -0.24, 2.7),
+        new THREE.Vector3(5.56, 0.38, 0.65),
+        new THREE.Vector3(5.56, 0.38, 0.96),
+        new THREE.Vector3(5.56, -0.22, 0.96),
+        new THREE.Vector3(5.56, -0.22, 2.66),
+        new THREE.Vector3(-4.1, -0.22, 2.66),
       ],
-      0.062,
+      0.058,
       mainColdMat,
-      36
+      54,
+      true
     );
-    scene.add(coldMainPipe.mesh);
+    scene.add(coldMainPipe.group);
 
     const hotMainPipe = buildCurvedPipe(
       [
-        new THREE.Vector3(-4.0, -0.24, 2.95),
-        new THREE.Vector3(6.35, -0.24, 2.95),
-        new THREE.Vector3(6.35, 0.3, 0.4),
+        new THREE.Vector3(-4.1, -0.22, 2.91),
+        new THREE.Vector3(6.24, -0.22, 2.91),
+        new THREE.Vector3(6.24, -0.22, 0.96),
+        new THREE.Vector3(6.24, 0.38, 0.96),
+        new THREE.Vector3(6.24, 0.38, 0.65),
       ],
-      0.062,
+      0.058,
       mainHotMat,
-      36
+      54,
+      true
     );
-    scene.add(hotMainPipe.mesh);
+    scene.add(hotMainPipe.group);
 
-    const coldBeadMat = new THREE.MeshStandardMaterial({
-      color: 0x38bdf8,
+    // Sleek Elongated Internal Coolant Flow Tracers (gliding smoothly INSIDE pipes!)
+    const coldPulseMat = new THREE.MeshStandardMaterial({
+      color: 0x7dd3fc,
       emissive: 0x38bdf8,
-      emissiveIntensity: 1.5,
+      emissiveIntensity: 1.1,
     });
-    const hotBeadMat = new THREE.MeshStandardMaterial({
-      color: 0xfb923c,
+    const hotPulseMat = new THREE.MeshStandardMaterial({
+      color: 0xfde68a,
       emissive: 0xf59e0b,
-      emissiveIntensity: 1.5,
+      emissiveIntensity: 1.1,
     });
-    const coldBeads: THREE.Mesh[] = [];
-    const hotBeads: THREE.Mesh[] = [];
-    for (let i = 0; i < 12; i++) {
-      const cb = new THREE.Mesh(new THREE.SphereGeometry(0.068, 8, 8), coldBeadMat);
-      scene.add(cb);
-      coldBeads.push(cb);
-      const hb = new THREE.Mesh(new THREE.SphereGeometry(0.068, 8, 8), hotBeadMat);
-      scene.add(hb);
-      hotBeads.push(hb);
+    const fluidPulseGeom = new THREE.CapsuleGeometry(0.032, 0.34, 6, 8);
+    fluidPulseGeom.rotateZ(Math.PI / 2);
+    const coldPulses: THREE.Mesh[] = [];
+    const hotPulses: THREE.Mesh[] = [];
+    for (let i = 0; i < 8; i++) {
+      const cp = new THREE.Mesh(fluidPulseGeom, coldPulseMat);
+      scene.add(cp);
+      coldPulses.push(cp);
+      const hp = new THREE.Mesh(fluidPulseGeom, hotPulseMat);
+      scene.add(hp);
+      hotPulses.push(hp);
     }
 
     // =========================================================================
-    // 6. RIGHT COOLING YARD: STAINLESS CDU + V-BANK 4-FAN DRY-COOLER
+    // 6. RIGHT OUTDOOR COOLING YARD: STAINLESS CDU + 4-FAN V-BANK DRY-COOLER
     // =========================================================================
-    const cduUnit = buildCDUUnit();
-    cduUnit.position.set(6.2, 0, -0.35);
-    scene.add(cduUnit);
+    const cdu = buildCDUUnit();
+    cdu.group.position.set(5.9, 0, -0.35);
+    scene.add(cdu.group);
+    addContactShadow(5.9, -0.35, 1.9, 2.2);
 
     const dryCooler = buildDryCoolerUnit();
-    dryCooler.group.position.set(8.65, 0, -0.35);
+    dryCooler.group.position.set(8.2, 0, -0.35);
     scene.add(dryCooler.group);
+    addContactShadow(8.2, -0.35, 2.6, 2.5);
 
-    // Overhead Pipe Bridges connecting CDU to V-Bank Dry-Cooler
     const bridgeHot = buildCurvedPipe(
       [
-        new THREE.Vector3(6.65, 1.95, -0.7),
-        new THREE.Vector3(7.45, 2.1, -0.7),
-        new THREE.Vector3(7.8, 1.65, -0.7),
+        new THREE.Vector3(6.48, 1.88, -0.7),
+        new THREE.Vector3(7.05, 2.02, -0.7),
+        new THREE.Vector3(7.35, 1.58, -0.7),
       ],
-      0.055,
+      0.05,
       mainHotMat,
-      16
+      18,
+      true
     );
-    scene.add(bridgeHot.mesh);
+    scene.add(bridgeHot.group);
 
     const bridgeCold = buildCurvedPipe(
       [
-        new THREE.Vector3(7.8, 0.95, 0.05),
-        new THREE.Vector3(7.3, 0.8, 0.05),
-        new THREE.Vector3(6.65, 0.85, 0.05),
+        new THREE.Vector3(7.35, 0.92, 0.05),
+        new THREE.Vector3(6.95, 0.78, 0.05),
+        new THREE.Vector3(6.48, 0.84, 0.05),
       ],
-      0.055,
+      0.05,
       mainColdMat,
-      16
+      18,
+      true
     );
-    scene.add(bridgeCold.mesh);
+    scene.add(bridgeCold.group);
 
     // =========================================================================
-    // 7. 3D SPATIAL FLOATING CALLOUT PINS (CSS2DObject)
+    // 7. 3D SPATIAL FLOATING CALLOUT PINS
     // =========================================================================
     const pinsGroup = new THREE.Group();
     scene.add(pinsGroup);
 
     const txPin = createPinElement("TEİAŞ 34.5 kV · Trafo", "Yük %82", () => applyCameraPreset("substation"));
     const txPinObj = new CSS2DObject(txPin.root);
-    txPinObj.position.set(-6.4, 3.15, -0.35);
+    txPinObj.position.set(-6.35, 3.12, -0.35);
     pinsGroup.add(txPinObj);
 
     const podAPin = createPinElement("POD A · Inference", "%40 Sabit · 214 kW", () => {
@@ -813,7 +1008,7 @@ export function DataCenter3DScene({
       applyCameraPreset("aisle");
     });
     const podAPinObj = new CSS2DObject(podAPin.root);
-    podAPinObj.position.set(-2.65, 3.12, -0.35);
+    podAPinObj.position.set(-2.85, 3.05, -0.35);
     pinsGroup.add(podAPinObj);
 
     const podBPin = createPinElement("POD B · NVIDIA NVL72", "3×120 kW · AKTİF", () => {
@@ -821,7 +1016,7 @@ export function DataCenter3DScene({
       applyCameraPreset("racks");
     });
     const podBPinObj = new CSS2DObject(podBPin.root);
-    podBPinObj.position.set(0.85, 3.22, -0.35);
+    podBPinObj.position.set(0.45, 3.18, -0.35);
     pinsGroup.add(podBPinObj);
 
     const podCPin = createPinElement("POD C · Batch & ETL", "%25 · 24s Esnek", () => {
@@ -829,14 +1024,14 @@ export function DataCenter3DScene({
       applyCameraPreset("racks");
     });
     const podCPinObj = new CSS2DObject(podCPin.root);
-    podCPinObj.position.set(3.9, 3.12, -0.35);
+    podCPinObj.position.set(3.35, 3.05, -0.35);
     pinsGroup.add(podCPinObj);
 
     const coolPin = createPinElement("CDU & Kuru Soğutucu", "566 kW · Net-0 Su", () =>
       applyCameraPreset("cooling")
     );
     const coolPinObj = new CSS2DObject(coolPin.root);
-    coolPinObj.position.set(7.55, 3.15, -0.35);
+    coolPinObj.position.set(7.15, 3.12, -0.35);
     pinsGroup.add(coolPinObj);
 
     // =========================================================================
@@ -885,7 +1080,7 @@ export function DataCenter3DScene({
     resizeObs.observe(container);
 
     // =========================================================================
-    // 9. 60 FPS PHOTOREALISTIC ANIMATION LOOP (NATIVE MSAA + IBL, ZERO WASHOUT)
+    // 9. 60 FPS PHOTOREALISTIC ANIMATION LOOP
     // =========================================================================
     const clock = new THREE.Clock();
     let lastDark = isInitDark;
@@ -897,35 +1092,44 @@ export function DataCenter3DScene({
       const elapsed = clock.elapsedTime;
       const st = liveRef.current;
 
-      // Theme switching (swap floor/wall procedural textures & studio lighting cleanly)
       const isDark = st.theme === "dark";
       if (isDark !== lastDark) {
         lastDark = isDark;
+        scene.environment = isDark ? envDark.texture : envLight.texture;
+        scene.environmentIntensity = isDark ? 1.15 : 0.92;
         raisedFloorMat.map = isDark ? floorTexDark.map : floorTexLight.map;
         raisedFloorMat.bumpMap = isDark ? floorTexDark.bumpMap : floorTexLight.bumpMap;
+        raisedFloorMat.roughnessMap = isDark ? floorTexDark.roughnessMap : floorTexLight.roughnessMap;
         raisedFloorMat.needsUpdate = true;
-        backWallMat.map = isDark ? wallTexDark : wallTexLight;
+        backWallMat.map = isDark ? wallTexDark.map : wallTexLight.map;
+        backWallMat.bumpMap = isDark ? wallTexDark.bumpMap : wallTexLight.bumpMap;
         backWallMat.needsUpdate = true;
-        scene.environmentIntensity = isDark ? 0.55 : 0.72;
+        outdoorPadMat.map = isDark ? padTexDark : padTexLight;
+        outdoorPadMat.needsUpdate = true;
       }
 
-      const bgTarget = new THREE.Color(isDark ? 0x0d1117 : 0xdbe0d8);
-      (scene.background as THREE.Color).lerp(bgTarget, 0.1);
+      const bgTarget = new THREE.Color(isDark ? 0x0b1018 : 0xd8ddd6);
+      (scene.background as THREE.Color).lerp(bgTarget, 0.22);
       if (scene.fog instanceof THREE.Fog) scene.fog.color.copy(scene.background as THREE.Color);
-      studioGroundMat.color.lerp(new THREE.Color(isDark ? 0x0f141c : 0xcbd0c8), 0.1);
-      slabMat.color.lerp(new THREE.Color(isDark ? 0x1a202b : 0xaeb3aa), 0.1);
+      studioGroundMat.color.lerp(new THREE.Color(isDark ? 0x0b1018 : 0xc6cbc3), 0.22);
+      asphaltMat.color.lerp(new THREE.Color(isDark ? 0x111722 : 0x8f968e), 0.22);
+      slabMat.color.lerp(new THREE.Color(isDark ? 0x1a2230 : 0xa5aba2), 0.22);
+      trenchMat.color.lerp(new THREE.Color(isDark ? 0x090d14 : 0x4b535e), 0.22);
+      hemiLight.color.lerp(new THREE.Color(isDark ? 0x94b8e8 : 0xf8fafc), 0.2);
+      hemiLight.groundColor.lerp(new THREE.Color(isDark ? 0x111827 : 0x7c848e), 0.2);
+      hemiLight.intensity += ((isDark ? 0.58 : 0.48) - hemiLight.intensity) * 0.2;
+      rimLight.intensity += ((isDark ? 0.85 : 0.42) - rimLight.intensity) * 0.2;
 
-      // Diurnal Sunlight Angle & Warmth Tracking Real Hour of Day
+      // Diurnal Sun Tracking Real Hour of Day
       const isDay = st.hourOfDay >= 7 && st.hourOfDay <= 17;
       const sunProg = isDay ? (st.hourOfDay - 7) / 10 : 0.5;
       sunLight.position.lerp(
-        new THREE.Vector3(isDay ? -12 + sunProg * 24 : -7, isDay ? 9 + Math.sin(sunProg * Math.PI) * 9 : 10, 11),
+        new THREE.Vector3(isDay ? -12 + sunProg * 24 : -7, isDay ? 10 + Math.sin(sunProg * Math.PI) * 8 : 10, 11),
         0.05
       );
-      sunLight.intensity += ((isDay ? 1.38 : 0.85) - sunLight.intensity) * 0.05;
+      sunLight.intensity += ((isDay ? 1.55 : 0.9) - sunLight.intensity) * 0.05;
       sunLight.color.lerp(new THREE.Color(isDay ? 0xfff5e4 : 0xa8c7f0), 0.05);
 
-      // Damped Camera Preset Transitions
       if (targetCamRef.current.lerping) {
         camera.position.lerp(targetCamRef.current.pos, 0.075);
         controls.target.lerp(targetCamRef.current.target, 0.075);
@@ -935,49 +1139,55 @@ export function DataCenter3DScene({
       }
       controls.update();
 
-      // Transformer Load & Busway Telemetry
       const overloaded = st.transformerLoadPct > 85;
       const expensive = st.ptfTry >= 2850;
       const clean = st.ciValue <= 415;
-      const busHex = overloaded ? 0xef4444 : expensive ? 0xf59e0b : clean ? 0x10b981 : 0x0ea5e9;
+      const busHex = overloaded ? 0xef4444 : expensive ? 0xf59e0b : clean ? 0x059669 : 0x0284c7;
 
       const txFrac = Math.min(1, Math.max(0.08, st.transformerLoadPct / 100));
       substation.loadFill.scale.y += (txFrac - substation.loadFill.scale.y) * 0.12;
-      substation.loadFill.position.y = 0.45 + (substation.loadFill.scale.y * 1.34) / 2;
+      substation.loadFill.position.y = 0.46 + (substation.loadFill.scale.y * 1.32) / 2;
       substation.loadFillMat.color.setHex(busHex);
       substation.loadFillMat.emissive.setHex(busHex);
-      substation.loadFillMat.emissiveIntensity = overloaded ? 1.4 + Math.sin(elapsed * 8) * 0.6 : 1.15;
+      substation.loadFillMat.emissiveIntensity = overloaded ? 1.2 + Math.sin(elapsed * 8) * 0.5 : 0.9;
 
       buswayMat.color.setHex(busHex);
       buswayMat.emissive.setHex(busHex);
-      powerBeadMat.color.setHex(busHex);
-      powerBeadMat.emissive.setHex(busHex);
+      powerPulseMat.color.setHex(busHex);
+      powerPulseMat.emissive.setHex(busHex);
 
-      // Move Overhead Busway Energy Pulses along the curved Tube path
-      const pSpeed = overloaded ? 0.36 : 0.18;
-      powerBeads.forEach((b, i) => {
-        const u = (elapsed * pSpeed + i / powerBeads.length) % 1;
-        buswayPipe.curve.getPointAt(u, b.position);
+      // Glide slender optical energy pulses smoothly inside busway
+      const pSpeed = overloaded ? 0.34 : 0.16;
+      const tmpTan = new THREE.Vector3();
+      powerPulses.forEach((p, i) => {
+        const u = (elapsed * pSpeed + i / powerPulses.length) % 1;
+        buswayPipe.curve.getPointAt(u, p.position);
+        buswayPipe.curve.getTangentAt(u, tmpTan);
+        p.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), tmpTan.normalize());
       });
 
-      // Move Underfloor Blue Cold & Amber Hot Coolant Tracers along Curved Manifolds
-      const cSpeed = 0.11 + (st.coolingHeatKw / 800) * 0.16;
-      coldBeads.forEach((b, i) => {
-        const u = (elapsed * cSpeed + i / coldBeads.length) % 1;
-        coldMainPipe.curve.getPointAt(u, b.position);
+      // Glide slender internal coolant flow pulses inside blue/amber stainless manifolds
+      const cSpeed = 0.1 + (st.coolingHeatKw / 850) * 0.15;
+      coldPulses.forEach((p, i) => {
+        const u = (elapsed * cSpeed + i / coldPulses.length) % 1;
+        coldMainPipe.curve.getPointAt(u, p.position);
+        coldMainPipe.curve.getTangentAt(u, tmpTan);
+        p.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), tmpTan.normalize());
       });
-      hotBeads.forEach((b, i) => {
-        const u = (elapsed * cSpeed + i / hotBeads.length) % 1;
-        hotMainPipe.curve.getPointAt(u, b.position);
+      hotPulses.forEach((p, i) => {
+        const u = (elapsed * cSpeed + i / hotPulses.length) % 1;
+        hotMainPipe.curve.getPointAt(u, p.position);
+        hotMainPipe.curve.getTangentAt(u, tmpTan);
+        p.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), tmpTan.normalize());
       });
 
-      // Spin 4 Multi-Blade Dry-Cooler Axial Fans proportional to Thermal Heat!
-      const fanSpeed = 2.6 + (st.coolingHeatKw / 650) * 8.2;
+      // Spin 4 Swept-Airfoil Axial Fans proportional to real thermal heat load!
+      const fanSpeed = 2.8 + (st.coolingHeatKw / 650) * 8.5;
       dryCooler.fanRotors.forEach((r, idx) => {
         r.rotation.y += fanSpeed * dt * (idx % 2 === 0 ? 1 : -1);
       });
 
-      // Sync All 8 3D Cabinets & 3D Floating Spatial Pins
+      // Update All 8 High-Detail 42U Racks
       const rackMap = new Map(st.racks.map((r) => [r.id, r]));
       rackHandles.forEach((h) => {
         const r = rackMap.get(h.id);
@@ -988,17 +1198,17 @@ export function DataCenter3DScene({
 
         h.beaconMat.color.setHex(vis.color);
         h.beaconMat.emissive.setHex(vis.emissive);
-        h.beaconMat.emissiveIntensity = r.state === "overload" ? 1.5 + Math.sin(elapsed * 9) * 0.7 : vis.ledIntensity;
+        h.beaconMat.emissiveIntensity = r.state === "overload" ? 1.2 + Math.sin(elapsed * 9) * 0.5 : vis.ledIntensity;
 
         h.dropMat.color.setHex(vis.color);
         h.dropMat.emissive.setHex(vis.emissive);
-        h.dropMat.emissiveIntensity = r.state === "standby" ? 0.05 : 0.6;
+        h.dropMat.emissiveIntensity = r.state === "standby" ? 0.05 : 0.45;
 
         h.trayLedMats.forEach((m, idx) => {
           if (idx < litCount) {
             m.color.setHex(vis.color);
             m.emissive.setHex(vis.emissive);
-            const wave = r.state === "active" ? Math.sin(elapsed * 3.4 + idx * 0.55) * 0.28 : 0;
+            const wave = r.state === "active" ? Math.sin(elapsed * 3.4 + idx * 0.55) * 0.2 : 0;
             m.emissiveIntensity = vis.ledIntensity + wave;
           } else {
             m.color.setHex(0x334155);
@@ -1007,20 +1217,19 @@ export function DataCenter3DScene({
           }
         });
 
-        h.coldPipeMat.emissiveIntensity = r.state === "standby" ? 0.08 : 0.45;
-        h.hotPipeMat.emissiveIntensity = r.state === "overload" ? 0.9 : r.state === "active" ? 0.48 : 0.08;
-
         h.ringMat.color.setHex(isDark ? 0xf8fafc : 0x0f172a);
-        h.ringMat.opacity += ((isSel ? 0.9 : 0.0) - h.ringMat.opacity) * 0.18;
-        h.group.position.y += ((isSel ? 0.05 : 0.0) - h.group.position.y) * 0.14;
+        h.ringMat.opacity += ((isSel ? 0.85 : 0.0) - h.ringMat.opacity) * 0.18;
       });
 
-      // Live text updates on 3D Floating Spatial Pins
+      // Sync 3D Floating Spatial Callout Pins
       pinsGroup.visible = st.showPins;
       labelRenderer.domElement.style.display = st.showPins ? "block" : "none";
       const podB0 = rackMap.get("B-01");
       const podBVis = stateVisuals(podB0?.state ?? "active");
-      const podBKw = (rackMap.get("B-01")?.currentKw ?? 0) + (rackMap.get("B-02")?.currentKw ?? 0) + (rackMap.get("B-03")?.currentKw ?? 0);
+      const podBKw =
+        (rackMap.get("B-01")?.currentKw ?? 0) +
+        (rackMap.get("B-02")?.currentKw ?? 0) +
+        (rackMap.get("B-03")?.currentKw ?? 0);
       const podCKw = (rackMap.get("C-01")?.currentKw ?? 0) + (rackMap.get("C-02")?.currentKw ?? 0);
 
       txPin.subEl.textContent = `Yük %${Math.round(st.transformerLoadPct)} · ${Math.round(st.ptfTry).toLocaleString("tr-TR")} TL`;
@@ -1036,9 +1245,7 @@ export function DataCenter3DScene({
       coolPin.dotEl.style.backgroundColor = "#0284c7";
 
       renderer.render(scene, camera);
-      if (st.showPins) {
-        labelRenderer.render(scene, camera);
-      }
+      if (st.showPins) labelRenderer.render(scene, camera);
     };
 
     animate();
@@ -1050,16 +1257,38 @@ export function DataCenter3DScene({
       renderer.domElement.removeEventListener("pointerdown", onPointerDown);
       renderer.domElement.removeEventListener("pointerup", onPointerUp);
       controls.dispose();
-      envRT.dispose();
-      pmrem.dispose();
-      floorTexLight.map.dispose();
-      floorTexLight.bumpMap.dispose();
-      floorTexDark.map.dispose();
-      floorTexDark.bumpMap.dispose();
-      wallTexLight.dispose();
-      wallTexDark.dispose();
-      perfTex.map.dispose();
-      perfTex.bumpMap.dispose();
+      envLight.dispose();
+      envDark.dispose();
+      [
+        floorTexLight.map,
+        floorTexLight.bumpMap,
+        floorTexLight.roughnessMap,
+        floorTexDark.map,
+        floorTexDark.bumpMap,
+        floorTexDark.roughnessMap,
+        wallTexLight.map,
+        wallTexLight.bumpMap,
+        wallTexDark.map,
+        wallTexDark.bumpMap,
+        padTexLight,
+        padTexDark,
+        grateTex.map,
+        grateTex.bumpMap,
+        contactTex,
+        nvl72Face.map,
+        nvl72Face.bumpMap,
+        nvl72Face.roughnessMap,
+        hgxFace.map,
+        hgxFace.bumpMap,
+        hgxFace.roughnessMap,
+        batchFace.map,
+        batchFace.bumpMap,
+        batchFace.roughnessMap,
+        cdu.hmiTex,
+        substation.warningTex,
+        dryCooler.coilTex.map,
+        dryCooler.coilTex.bumpMap,
+      ].forEach((t) => t.dispose());
       renderer.dispose();
     };
   }, [applyCameraPreset]);
@@ -1084,7 +1313,7 @@ export function DataCenter3DScene({
         <div ref={containerRef} className="relative w-full h-full" />
       )}
 
-      {/* Centered Horizontal Camera Angle Bar Above Bottom Dock (Zero Obstruction of Left Pylon/Transformer!) */}
+      {/* Centered Horizontal Camera Angle Bar Above Bottom Dock */}
       <div className="absolute left-1/2 -translate-x-1/2 bottom-[122px] z-20 hidden sm:flex items-center gap-1 rounded-xl border border-[var(--border)] bg-[var(--surface)]/90 backdrop-blur-md p-1 shadow-sm">
         <span className="px-2 text-[10px] font-mono-num font-bold uppercase tracking-wider text-[var(--muted)] inline-flex items-center gap-1">
           <Camera className="h-3 w-3" /> Açı
@@ -1146,7 +1375,7 @@ export function DataCenter3DScene({
         )}
       </AnimatePresence>
 
-      {/* Subtle Orbit Hint Badge (Bottom-Right above dock) */}
+      {/* Subtle Orbit Hint Badge */}
       <div className="pointer-events-none hidden xl:flex absolute right-4 bottom-[126px] z-10 items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface)]/85 backdrop-blur-sm px-2.5 py-1 text-[10px] font-mono-num text-[var(--muted)]">
         <MousePointerClick className="h-3 w-3 text-[var(--accent)]" />
         360° Sürükle · Tekerlek · Kabine Tıkla
